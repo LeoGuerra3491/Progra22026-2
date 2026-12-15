@@ -1,4 +1,4 @@
-public enum UnidadMedida {
+public enum Continente {
         America,
         Europa,
         Africa,
