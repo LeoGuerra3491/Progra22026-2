@@ -1,14 +1,13 @@
 @page "/paises"
 @inject IPaisService PaisService
 @inject NavigationManager Nav
-@inject IJSRuntime JS
 
 <PageTitle>Países</PageTitle>
 
 <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="mb-0">Países</h3>
-        <button class="btn btn-success" @onclick="() => NuevoPais()">
+        <button class="btn btn-success" @onclick="NuevoPais">
             Nuevo país
         </button>
     </div>
@@ -38,7 +37,7 @@
                                     Editar
                                 </button>
                                 <button class="btn btn-danger btn-sm"
-                                        @onclick="() => EliminarPais(pais.Id)">
+                                        @onclick="() => ConfirmarBorrado(pais)">
                                     Borrar
                                 </button>
                             </div>
@@ -50,8 +49,34 @@
     }
 </div>
 
+@if (paisAEliminar != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirmar eliminación</h5>
+                    <button type="button" class="btn-close" @onclick="CancelarBorrado"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">¿Está seguro de eliminar el país <strong>@paisAEliminar.Nombre</strong>?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CancelarBorrado">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-danger" @onclick="EliminarPais">
+                        Borrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private List<PaisViewModel> Paises { get; set; } = new();
+    private PaisViewModel? paisAEliminar;
 
     protected override async Task OnInitializedAsync()
     {
@@ -68,15 +93,22 @@
         Nav.NavigateTo($"/paises/editar/{id}");
     }
 
-    private async Task EliminarPais(int id)
+    private void ConfirmarBorrado(PaisViewModel pais)
     {
-        bool confirmado = await JS.InvokeAsync<bool>("confirmarEliminacion", "¿Está seguro de eliminar el país?");
-        if (!confirmado)
-        {
-            return;
-        }
+        paisAEliminar = pais;
+    }
 
-        await PaisService.Delete(id);
+    private void CancelarBorrado()
+    {
+        paisAEliminar = null;
+    }
+
+    private async Task EliminarPais()
+    {
+        if (paisAEliminar == null) return;
+
+        await PaisService.Delete(paisAEliminar.Id);
+        paisAEliminar = null;
         Paises = await PaisService.FindAll();
     }
 }
