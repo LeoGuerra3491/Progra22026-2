@@ -1,185 +1,82 @@
 @page "/paises"
 @inject IPaisService PaisService
-@inject NavigationManager Navigation
+@inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Gestión de Países</PageTitle>
+<PageTitle>Países</PageTitle>
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2>Países</h2>
-        <button class="btn btn-primary" @onclick="IrANuevoPais">
-            <i class="bi bi-plus-circle"></i> Nuevo País
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="mb-0">Países</h3>
+        <button class="btn btn-success" @onclick="() => NuevoPais()">
+            Nuevo país
         </button>
     </div>
 
-    <!-- Filtros de búsqueda -->
-    <div class="row g-2 mb-3">
-        <div class="col-md-6">
-            <input type="text"
-                   class="form-control"
-                   placeholder="Buscar por nombre o código ISO..."
-                   @bind="filtroTexto"
-                   @bind:event="oninput" />
-        </div>
-        <div class="col-md-4">
-            <select class="form-select" @bind="filtroContinente">
-                <option value="">Todos los continentes</option>
-                @foreach (var cont in Enum.GetValues<Continente>())
-                {
-                    <option value="@cont">@cont</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-2">
-            <button class="btn btn-outline-secondary w-100" @onclick="LimpiarFiltros">
-                Limpiar
-            </button>
-        </div>
-    </div>
-
-    @if (!string.IsNullOrEmpty(mensajeError))
+    @if (!Paises.Any())
     {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            @mensajeError
-            <button type="button" class="btn-close" @onclick="() => mensajeError = null"></button>
-        </div>
-    }
-
-    @if (cargando)
-    {
-        <div class="text-center my-5">
-            <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Cargando...</span>
-            </div>
-            <p class="mt-2">Cargando países...</p>
-        </div>
-    }
-    else if (!PaisesFiltrados.Any())
-    {
-        <div class="alert alert-info">
-            No se encontraron países con los criterios seleccionados.
-        </div>
+        <div class="alert alert-info">No hay países registrados.</div>
     }
     else
     {
-        <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle">
-                <thead class="table-dark">
-                    <tr>
-                        <th>ID</th>
-                        <th>Bandera</th>
-                        <th>Nombre</th>
-                        <th>Código ISO</th>
-                        <th>Continente</th>
-                        <th class="text-end">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var pais in PaisesFiltrados)
-                    {
-                        <tr>
-                            <td>@pais.Id</td>
-                            <td>
-                                @if (!string.IsNullOrWhiteSpace(pais.ImgaenUrl))
-                                {
-                                    <img src="@pais.ImgaenUrl"
-                                         alt="@pais.Nombre"
-                                         style="width: 40px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid #dee2e6;" />
-                                }
-                            </td>
-                            <td class="fw-semibold">@pais.Nombre</td>
-                            <td><span class="badge bg-secondary">@pais.Codigo_iso</span></td>
-                            <td>@pais.Continente</td>
-                            <td class="text-end">
-                                <button class="btn btn-sm btn-warning me-1"
-                                        @onclick="() => IrAEditarPais(pais.Id)">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+            @foreach (var pais in Paises)
+            {
+                <div class="col">
+                    <div class="card h-100 shadow-sm">
+                        <img src="@pais.ImgaenUrl"
+                             class="card-img-top"
+                             alt="@pais.Nombre"
+                             style="height: 150px; object-fit: cover;" />
+
+                        <div class="card-body text-center d-flex flex-column justify-content-between">
+                            <h5 class="card-title mb-3">@pais.Nombre</h5>
+
+                            <div class="d-flex justify-content-center gap-2">
+                                <button class="btn btn-primary btn-sm"
+                                        @onclick="() => EditarPais(pais.Id)">
                                     Editar
                                 </button>
-                                <button class="btn btn-sm btn-danger"
-                                        @onclick="() => EliminarPais(pais)">
-                                    Eliminar
+                                <button class="btn btn-danger btn-sm"
+                                        @onclick="() => EliminarPais(pais.Id)">
+                                    Borrar
                                 </button>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
         </div>
     }
 </div>
 
 @code {
-    private List<PaisViewModel> paises = new();
-    private bool cargando = true;
-    private string? mensajeError;
-
-    private string filtroTexto = "";
-    private string filtroContinente = "";
-
-    private IEnumerable<PaisViewModel> PaisesFiltrados => paises
-        .Where(p => string.IsNullOrWhiteSpace(filtroTexto) ||
-                    p.Nombre.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ||
-                    p.Codigo_iso.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase))
-        .Where(p => string.IsNullOrWhiteSpace(filtroContinente) ||
-                    p.Continente.ToString() == filtroContinente);
+    private List<PaisViewModel> Paises { get; set; } = new();
 
     protected override async Task OnInitializedAsync()
     {
-        await CargarPaises();
+        Paises = await PaisService.FindAll();
     }
 
-    private async Task CargarPaises()
+    private void NuevoPais()
     {
-        try
-        {
-            cargando = true;
-            mensajeError = null;
-            paises = await PaisService.FindAll();
-        }
-        catch (Exception ex)
-        {
-            mensajeError = $"Error al cargar los países: {ex.Message}";
-        }
-        finally
-        {
-            cargando = false;
-        }
+        Nav.NavigateTo("/paises/nuevo");
     }
 
-    private void IrANuevoPais()
+    private void EditarPais(int id)
     {
-        Navigation.NavigateTo("/paises/nuevo");
+        Nav.NavigateTo($"/paises/editar/{id}");
     }
 
-    private void IrAEditarPais(int id)
+    private async Task EliminarPais(int id)
     {
-        Navigation.NavigateTo($"/paises/editar/{id}");
-    }
-
-    private async Task EliminarPais(PaisViewModel pais)
-    {
-        bool confirmado = await JS.InvokeAsync<bool>(
-            "confirm",
-            $"¿Estás seguro de eliminar el país '{pais.Nombre}'?"
-        );
-
-        if (!confirmado) return;
-
-        try
+        bool confirmado = await JS.InvokeAsync<bool>("confirmarEliminacion", "¿Está seguro de eliminar el país?");
+        if (!confirmado)
         {
-            await PaisService.Delete(pais.Id);
-            paises.Remove(pais);
+            return;
         }
-        catch (Exception ex)
-        {
-            mensajeError = $"No se pudo eliminar el país: {ex.Message}";
-        }
-    }
 
-    private void LimpiarFiltros()
-    {
-        filtroTexto = "";
-        filtroContinente = "";
+        await PaisService.Delete(id);
+        Paises = await PaisService.FindAll();
     }
 }
