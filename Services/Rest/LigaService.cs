@@ -12,7 +12,17 @@ public class LigaService : ILigaService {
 
             return ToViewModels(ligas);
         }
+        public async Task<List<LigaViewModel>> FilterByPais(PaisDTO pais) {
+            string url = QueryHelpers.AddQueryString(BaseUrl,
+                new Dictionary<string, PaisDTO> {
+                    { "pais", pais }
+                });
 
+            List<LigaDTO> ligas =
+                await HttpUtils.DoGet<List<LigaDTO>>(url);
+
+            return ToViewModels(ligas);
+        }
         public async Task<ProductoViewModel?> FindById(int id) {
             string url = $"{BaseUrl}/{id}";
             LigaDTO liga =
