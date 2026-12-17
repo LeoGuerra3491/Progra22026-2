@@ -1,0 +1,172 @@
+@page "/ligas/nuevo"
+@page "/ligas/editar/{Id:int}"
+@inject ILigaService LigaService
+@inject IPaisService PaisService
+@inject NavigationManager Nav
+
+<PageTitle>@(Id == null ? "Nueva Liga" : "Editar Liga")</PageTitle>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white py-3">
+                    <h4 class="mb-0">@(Id == null ? "Nueva liga" : "Editar liga")</h4>
+                </div>
+
+                <div class="card-body p-4">
+                    @if (MensajeError != null)
+                    {
+                        <div class="alert alert-danger">@MensajeError</div>
+                    }
+
+                    <EditForm Model="ViewModel" OnValidSubmit="Guardar">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Nombre</label>
+                            <InputText tabindex="1" class="form-control" placeholder="Ej. Liga 1" @bind-Value="ViewModel.Nombre" disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.Nombre" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">División</label>
+                            <InputNumber tabindex="2" class="form-control" @bind-Value="ViewModel.Division" disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.Division" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Confederación</label>
+                            <InputSelect tabindex="3" class="form-select" @bind-Value="ViewModel.Confederacion" disabled="@Procesando">
+                                @foreach (Confederacion confederacion in Confederaciones)
+                                {
+                                    <option value="@confederacion">@confederacion</option>
+                                }
+                            </InputSelect>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">País</label>
+                            <InputSelect tabindex="4" class="form-select" @bind-Value="ViewModel.IdPais" disabled="@Procesando">
+                                <option value="0">-- Seleccione un país --</option>
+                                @foreach (var pais in Paises)
+                                {
+                                    <option value="@pais.Id">@pais.Nombre</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => ViewModel.IdPais" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">URL de la Imagen</label>
+                            <InputText tabindex="5" class="form-control" placeholder="https://..." @bind-Value="ViewModel.ImagenUrl" disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.ImagenUrl" class="text-danger small" />
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(ViewModel.ImagenUrl))
+                        {
+                            <div class="mb-4 text-center">
+                                <p class="text-muted small mb-1">Vista previa del logo</p>
+                                <img src="@ViewModel.ImagenUrl"
+                                     alt="Vista previa"
+                                     class="rounded border p-2"
+                                     style="max-height: 130px; object-fit: contain;" />
+                            </div>
+                        }
+
+                        <div class="d-flex justify-content-end gap-2 pt-2">
+                            <button tabindex="7"
+                                    type="button"
+                                    class="btn btn-outline-secondary"
+                                    disabled="@Procesando"
+                                    @onclick="Cancelar">
+                                Cancelar
+                            </button>
+
+                            <button tabindex="6"
+                                    type="submit"
+                                    class="btn btn-primary"
+                                    disabled="@Procesando">
+                                @if (Procesando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                    <span>Guardando...</span>
+                                }
+                                else
+                                {
+                                    <span>Guardar</span>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    private LigaViewModel ViewModel { get; set; } = new();
+    private List<PaisViewModel> Paises { get; set; } = new();
+    private Confederacion[] Confederaciones { get; } = Enum.GetValues<Confederacion>();
+    private string? MensajeError { get; set; }
+    private bool Procesando { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Paises = await PaisService.FindAll();
+
+        if (Id == null)
+        {
+            ViewModel = new LigaViewModel();
+            return;
+        }
+
+        LigaViewModel? liga = await LigaService.FindById(Id.Value);
+        if (liga == null)
+        {
+            Nav.NavigateTo("/ligas");
+            return;
+        }
+
+        ViewModel = liga;
+    }
+
+    private async Task Guardar()
+    {
+        if (Procesando) return;
+
+        try
+        {
+            Procesando = true;
+            MensajeError = null;
+
+            if (Id == null)
+            {
+                await LigaService.Insert(ViewModel);
+            }
+            else
+            {
+                await LigaService.Update(ViewModel);
+            }
+
+            Nav.NavigateTo("/ligas");
+        }
+        catch (Exception ex)
+        {
+            MensajeError = ex.Message;
+            Procesando = false;
+        }
+    }
+
+    private void Cancelar()
+    {
+        if (Procesando) return;
+
+        Procesando = true;
+        Nav.NavigateTo("/ligas");
+    }
+}
