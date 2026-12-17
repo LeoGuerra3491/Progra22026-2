@@ -29,6 +29,16 @@
                 }
             </select>
 
+            <select class="form-select w-auto"
+                    value="@ElementosPorPagina"
+                    @onchange="OnCantidadPorPaginaChanged"
+                    disabled="@Cargando"
+                    title="Escudos por página">
+                <option value="4">4 por pág.</option>
+                <option value="8">8 por pág.</option>
+                <option value="12">12 por pág.</option>
+            </select>
+
             <button class="btn btn-primary"
                     @onclick="FiltrarEscudos"
                     disabled="@Cargando">
@@ -65,7 +75,7 @@
     else
     {
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
-            @foreach (var escudo in Escudos)
+            @foreach (var escudo in EscudosPaginados)
             {
                 bool estaVolteada = EscudosVolteados.Contains(escudo.Id);
 
@@ -128,205 +138,4 @@
                                     <p class="small mb-2">
                                         <strong>Año de fundación:</strong> @escudo.Anio_fundacion
                                     </p>
-                                    <p class="small text-muted mb-0">
-                                        <strong>Descripción:</strong><br />
-                                        @escudo.Descripcion
-                                    </p>
-                                </div>
-
-                                <p class="text-center text-primary small fw-semibold mb-0 mt-3">
-                                    (Clic para volver)
-                                </p>
-                            </div>
-                        }
-                    </div>
-                </div>
-            }
-        </div>
-    }
-</div>
-
-@if (escudoAEliminar != null)
-{
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Confirmar eliminación</h5>
-                    <button type="button" class="btn-close" @onclick="CancelarBorrado" disabled="@Cargando"></button>
-                </div>
-                <div class="modal-body">
-                    <p class="mb-0">¿Está seguro de eliminar el escudo <strong>@escudoAEliminar.Nombre</strong>?</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @onclick="CancelarBorrado" disabled="@Cargando">
-                        Cancelar
-                    </button>
-                    <button type="button" class="btn btn-danger" @onclick="EliminarEscudo" disabled="@Cargando">
-                        Borrar
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-}
-
-@code {
-    private List<EscudoViewModel> Escudos { get; set; } = new();
-    private List<PaisViewModel> Paises { get; set; } = new();
-    private List<LigaViewModel> Ligas { get; set; } = new();
-    private HashSet<int> EscudosVolteados { get; set; } = new();
-
-    private string FiltroNombre { get; set; } = string.Empty;
-    private int IdPaisSeleccionado { get; set; } = 0;
-    private bool Cargando { get; set; } = true;
-    private EscudoViewModel? escudoAEliminar;
-
-    protected override async Task OnInitializedAsync()
-    {
-        try
-        {
-            Cargando = true;
-            Paises = await PaisService.FindAll();
-            Ligas = await LigaService.FindAll();
-            Escudos = await EscudoService.FindAll();
-        }
-        finally
-        {
-            Cargando = false;
-        }
-    }
-
-    private async Task OnKeyDownFiltro(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter" && !Cargando)
-        {
-            await FiltrarEscudos();
-        }
-    }
-
-    private async Task FiltrarEscudos()
-    {
-        if (Cargando) return;
-
-        try
-        {
-            Cargando = true;
-            EscudosVolteados.Clear();
-            await CargarEscudosConFiltros();
-        }
-        finally
-        {
-            Cargando = false;
-        }
-    }
-
-    private async Task CargarEscudosConFiltros()
-    {
-        bool tieneNombre = !string.IsNullOrWhiteSpace(FiltroNombre);
-        bool tienePais = IdPaisSeleccionado > 0;
-
-        if (tienePais && tieneNombre)
-        {
-            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
-            List<EscudoViewModel> porPais = await EscudoService.FilterByPais(filtroPais);
-            Escudos = porPais
-                .Where(e => e.Nombre.Contains(FiltroNombre.Trim(), StringComparison.OrdinalIgnoreCase))
-                .ToList();
-        }
-        else if (tienePais)
-        {
-            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
-            Escudos = await EscudoService.FilterByPais(filtroPais);
-        }
-        else if (tieneNombre)
-        {
-            Escudos = await EscudoService.FilterByName(FiltroNombre.Trim());
-        }
-        else
-        {
-            Escudos = await EscudoService.FindAll();
-        }
-    }
-
-    private async Task LimpiarFiltro()
-    {
-        if (Cargando) return;
-
-        FiltroNombre = string.Empty;
-        IdPaisSeleccionado = 0;
-        await FiltrarEscudos();
-    }
-
-    private void ToggleVoltear(int id)
-    {
-        if (Cargando) return;
-
-        if (!EscudosVolteados.Add(id))
-        {
-            EscudosVolteados.Remove(id);
-        }
-    }
-
-    private string ObtenerNombrePais(int idPais)
-    {
-        return Paises.FirstOrDefault(p => p.Id == idPais)?.Nombre ?? "Sin país";
-    }
-
-    private string ObtenerNombreLiga(int idLiga)
-    {
-        return Ligas.FirstOrDefault(l => l.Id == idLiga)?.Nombre ?? "Sin liga";
-    }
-
-    private string ObtenerClaseRareza(Rareza rareza)
-    {
-        return rareza switch
-        {
-            Rareza.COMUN => "bg-secondary",
-            Rareza.RARO => "bg-primary",
-            Rareza.SUPERRARO => "bg-info text-dark",
-            Rareza.MEGARARO => "bg-warning text-dark",
-            Rareza.EXOTICO => "bg-danger",
-            _ => "bg-dark"
-        };
-    }
-
-    private void NuevoEscudo()
-    {
-        Nav.NavigateTo("/escudos/nuevo");
-    }
-
-    private void EditarEscudo(int id)
-    {
-        Nav.NavigateTo($"/escudos/editar/{id}");
-    }
-
-    private void ConfirmarBorrado(EscudoViewModel escudo)
-    {
-        if (Cargando) return;
-        escudoAEliminar = escudo;
-    }
-
-    private void CancelarBorrado()
-    {
-        escudoAEliminar = null;
-    }
-
-    private async Task EliminarEscudo()
-    {
-        if (escudoAEliminar == null || Cargando) return;
-
-        try
-        {
-            Cargando = true;
-            await EscudoService.Delete(escudoAEliminar.Id);
-            escudoAEliminar = null;
-            EscudosVolteados.Clear();
-            await CargarEscudosConFiltros();
-        }
-        finally
-        {
-            Cargando = false;
-        }
-    }
-}
+                                    <p class="small text-muted mb-0
