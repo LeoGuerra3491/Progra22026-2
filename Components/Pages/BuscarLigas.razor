@@ -10,7 +10,7 @@
         <h3 class="mb-0">Ligas</h3>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <select class="form-select w-auto" @bind="IdPaisSeleccionado">
+            <select class="form-select w-auto" @bind="IdPaisSeleccionado" disabled="@Cargando">
                 <option value="0">Todos los países</option>
                 @foreach (var pais in Paises)
                 {
@@ -18,21 +18,30 @@
                 }
             </select>
 
-            <button class="btn btn-primary" @onclick="FiltrarPorPais">
+            <button class="btn btn-primary" @onclick="FiltrarPorPais" disabled="@Cargando">
                 Filtrar
             </button>
 
-            <button class="btn btn-outline-secondary" @onclick="LimpiarFiltro">
+            <button class="btn btn-outline-secondary" @onclick="LimpiarFiltro" disabled="@Cargando">
                 Limpiar
             </button>
 
-            <button class="btn btn-success ms-2" @onclick="NuevaLiga">
+            <button class="btn btn-success ms-2" @onclick="NuevaLiga" disabled="@Cargando">
                 Nueva liga
             </button>
         </div>
     </div>
 
-    @if (!Ligas.Any())
+    @if (Cargando)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Cargando...</span>
+            </div>
+            <p class="mt-2 text-muted fw-semibold">Cargando ligas...</p>
+        </div>
+    }
+    else if (!Ligas.Any())
     {
         <div class="alert alert-info">No hay ligas registradas.</div>
     }
@@ -49,18 +58,25 @@
                              style="height: 150px; object-fit: contain;" />
 
                         <div class="card-body text-center d-flex flex-column justify-content-between">
-                            <div>
+                            <div class="mb-3">
                                 <h5 class="card-title mb-1">@liga.Nombre</h5>
-                                <p class="text-muted small mb-3">División @liga.Division</p>
+                                <p class="text-muted small mb-0">
+                                    <strong>País:</strong> @ObtenerNombrePais(liga.IdPais)
+                                </p>
+                                <p class="text-muted small mb-0">
+                                    <strong>Confederación:</strong> @liga.Confederacion
+                                </p>
                             </div>
 
                             <div class="d-flex justify-content-center gap-2">
                                 <button class="btn btn-primary btn-sm"
-                                        @onclick="() => EditarLiga(liga.Id)">
+                                        @onclick="() => EditarLiga(liga.Id)"
+                                        disabled="@Cargando">
                                     Editar
                                 </button>
                                 <button class="btn btn-danger btn-sm"
-                                        @onclick="() => ConfirmarBorrado(liga)">
+                                        @onclick="() => ConfirmarBorrado(liga)"
+                                        disabled="@Cargando">
                                     Borrar
                                 </button>
                             </div>
@@ -79,16 +95,16 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title">Confirmar eliminación</h5>
-                    <button type="button" class="btn-close" @onclick="CancelarBorrado"></button>
+                    <button type="button" class="btn-close" @onclick="CancelarBorrado" disabled="@Cargando"></button>
                 </div>
                 <div class="modal-body">
                     <p class="mb-0">¿Está seguro de eliminar la liga <strong>@ligaAEliminar.Nombre</strong>?</p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @onclick="CancelarBorrado">
+                    <button type="button" class="btn btn-secondary" @onclick="CancelarBorrado" disabled="@Cargando">
                         Cancelar
                     </button>
-                    <button type="button" class="btn btn-danger" @onclick="EliminarLiga">
+                    <button type="button" class="btn btn-danger" @onclick="EliminarLiga" disabled="@Cargando">
                         Borrar
                     </button>
                 </div>
@@ -102,58 +118,104 @@
     private List<PaisViewModel> Paises { get; set; } = new();
     private int IdPaisSeleccionado { get; set; } = 0;
     private LigaViewModel? ligaAEliminar;
+    private bool Cargando { get; set; } = true;
 
     protected override async Task OnInitializedAsync()
     {
-        Paises = await PaisService.FindAll();
-        Ligas = await LigaService.FindAll();
+        try
+        {
+            Cargando = true;
+            Paises = await PaisService.FindAll();
+            Ligas = await LigaService.FindAll();
+        }
+        finally
+        {
+            Cargando = false;
+        }
     }
 
     private async Task FiltrarPorPais()
     {
-        if (IdPaisSeleccionado == 0)
-        {
-            Ligas = await LigaService.FindAll();
-            return;
-        }
+        if (Cargando) return;
 
-        PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
-        Ligas = await LigaService.FilterByPais(filtroPais);
+        try
+        {
+            Cargando = true;
+            if (IdPaisSeleccionado == 0)
+            {
+                Ligas = await LigaService.FindAll();
+                return;
+            }
+
+            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
+            Ligas = await LigaService.FilterByPais(filtroPais);
+        }
+        finally
+        {
+            Cargando = false;
+        }
     }
 
     private async Task LimpiarFiltro()
     {
+        if (Cargando) return;
         IdPaisSeleccionado = 0;
-        Ligas = await LigaService.FindAll();
+        await FiltrarPorPais();
+    }
+
+    private string ObtenerNombrePais(int idPais)
+    {
+        return Paises.FirstOrDefault(p => p.Id == idPais)?.Nombre ?? "Sin país";
     }
 
     private void NuevaLiga()
     {
+        if (Cargando) return;
         Nav.NavigateTo("/ligas/nuevo");
     }
 
     private void EditarLiga(int id)
     {
+        if (Cargando) return;
         Nav.NavigateTo($"/ligas/editar/{id}");
     }
 
     private void ConfirmarBorrado(LigaViewModel liga)
     {
+        if (Cargando) return;
         ligaAEliminar = liga;
     }
 
     private void CancelarBorrado()
     {
+        if (Cargando) return;
         ligaAEliminar = null;
     }
 
     private async Task EliminarLiga()
     {
-        if (ligaAEliminar == null) return;
+        if (ligaAEliminar == null || Cargando) return;
 
-        await LigaService.Delete(ligaAEliminar.Id);
-        ligaAEliminar = null;
-        await FiltrarPorPais();
+        try
+        {
+            Cargando = true;
+            await LigaService.Delete(ligaAEliminar.Id);
+            ligaAEliminar = null;
+
+            if (IdPaisSeleccionado == 0)
+            {
+                Ligas = await LigaService.FindAll();
+            }
+            else
+            {
+                PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
+                Ligas = await LigaService.FilterByPais(filtroPais);
+            }
+        }
+        finally
+        {
+            Cargando = false;
+        }
     }
 }
 
