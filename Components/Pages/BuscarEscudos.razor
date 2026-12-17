@@ -25,9 +25,9 @@
                 <input type="text"
                        class="form-control"
                        placeholder="Todos los países..."
-                       value="@TextoPaisFiltro"
+                       value="@TextoInputPais"
                        @oninput="OnPaisFiltroInput"
-                       @onfocus="() => MostrarListaPaises = true"
+                       @onfocus="AbrirListaPaises"
                        disabled="@Cargando" />
 
                 @if (MostrarListaPaises && !Cargando)
@@ -87,6 +87,11 @@
                 disabled="@Cargando">
             Nuevo escudo
         </button>
+    </div>
+
+    <!-- Título dinámico según el país filtrado -->
+    <div class="mb-3">
+        <h4 class="fw-bold mb-0">@TituloListado</h4>
     </div>
 
     @if (Cargando)
@@ -261,7 +266,8 @@
     private HashSet<int> EscudosVolteados { get; set; } = new();
 
     private string FiltroNombre { get; set; } = string.Empty;
-    private string TextoPaisFiltro { get; set; } = string.Empty;
+    private string TextoInputPais { get; set; } = string.Empty;
+    private string TextoBusquedaPais { get; set; } = string.Empty;
     private bool MostrarListaPaises { get; set; } = false;
     private int IdPaisSeleccionado { get; set; } = 0;
 
@@ -270,10 +276,14 @@
     private bool Cargando { get; set; } = true;
     private EscudoViewModel? escudoAEliminar;
 
+    private string TituloListado => IdPaisSeleccionado > 0
+        ? $"Clubes de {ObtenerNombrePais(IdPaisSeleccionado)}"
+        : "Clubes de todo el mundo";
+
     private IEnumerable<PaisViewModel> PaisesFiltradosDropdown =>
-        string.IsNullOrWhiteSpace(TextoPaisFiltro)
+        string.IsNullOrWhiteSpace(TextoBusquedaPais)
             ? Paises
-            : Paises.Where(p => p.Nombre.Contains(TextoPaisFiltro.Trim(), StringComparison.OrdinalIgnoreCase));
+            : Paises.Where(p => p.Nombre.Contains(TextoBusquedaPais.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private int TotalPaginas => Escudos.Count == 0
         ? 1
@@ -309,28 +319,35 @@
         }
     }
 
+    private void AbrirListaPaises()
+    {
+        TextoBusquedaPais = string.Empty;
+        MostrarListaPaises = true;
+    }
+
     private void OnPaisFiltroInput(ChangeEventArgs e)
     {
-        TextoPaisFiltro = e.Value?.ToString() ?? string.Empty;
+        TextoInputPais = e.Value?.ToString() ?? string.Empty;
+        TextoBusquedaPais = TextoInputPais;
         MostrarListaPaises = true;
     }
 
     private async Task SeleccionarPais(PaisViewModel? pais)
     {
         MostrarListaPaises = false;
+        TextoBusquedaPais = string.Empty;
 
         if (pais == null)
         {
             IdPaisSeleccionado = 0;
-            TextoPaisFiltro = string.Empty;
+            TextoInputPais = string.Empty;
         }
         else
         {
             IdPaisSeleccionado = pais.Id;
-            TextoPaisFiltro = pais.Nombre;
+            TextoInputPais = pais.Nombre;
         }
 
-        // Filtra automáticamente al seleccionar un país
         await FiltrarEscudos();
     }
 
@@ -411,7 +428,8 @@
         if (Cargando) return;
 
         FiltroNombre = string.Empty;
-        TextoPaisFiltro = string.Empty;
+        TextoInputPais = string.Empty;
+        TextoBusquedaPais = string.Empty;
         IdPaisSeleccionado = 0;
         MostrarListaPaises = false;
         await FiltrarEscudos();
@@ -502,7 +520,6 @@
 
     private void CancelarBorrado()
     {
-        if (Cargando) return;
         escudoAEliminar = null;
     }
 
