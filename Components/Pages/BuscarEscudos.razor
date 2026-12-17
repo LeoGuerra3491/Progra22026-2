@@ -138,4 +138,310 @@
                                     <p class="small mb-2">
                                         <strong>Año de fundación:</strong> @escudo.Anio_fundacion
                                     </p>
-                                    <p class="small text-muted mb-0
+                                    <p class="small text-muted mb-0">
+                                        <strong>Descripción:</strong><br />
+                                        @escudo.Descripcion
+                                    </p>
+                                </div>
+
+                                <p class="text-center text-primary small fw-semibold mb-0 mt-3">
+                                    (Clic para volver)
+                                </p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (TotalPaginas > 1)
+        {
+            <nav aria-label="Paginación de escudos" class="mt-4">
+                <ul class="pagination justify-content-center mb-2">
+                    <li class="page-item @(PaginaActual == 1 || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrAPrimera" disabled="@(PaginaActual == 1 || Cargando)">
+                            &laquo; Primero
+                        </button>
+                    </li>
+                    <li class="page-item @(PaginaActual == 1 || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrAAnterior" disabled="@(PaginaActual == 1 || Cargando)">
+                            &lsaquo; Anterior
+                        </button>
+                    </li>
+
+                    <li class="page-item disabled">
+                        <span class="page-link text-dark fw-semibold">
+                            Página @PaginaActual de @TotalPaginas
+                        </span>
+                    </li>
+
+                    <li class="page-item @(PaginaActual == TotalPaginas || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrASiguiente" disabled="@(PaginaActual == TotalPaginas || Cargando)">
+                            Siguiente &rsaquo;
+                        </button>
+                    </li>
+                    <li class="page-item @(PaginaActual == TotalPaginas || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrAUltima" disabled="@(PaginaActual == TotalPaginas || Cargando)">
+                            Último &raquo;
+                        </button>
+                    </li>
+                </ul>
+                <p class="text-center text-muted small mb-0">
+                    Mostrando @EscudosPaginados.Count() de @Escudos.Count escudos
+                </p>
+            </nav>
+        }
+    }
+</div>
+
+@if (escudoAEliminar != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirmar eliminación</h5>
+                    <button type="button" class="btn-close" @onclick="CancelarBorrado" disabled="@Cargando"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">¿Está seguro de eliminar el escudo <strong>@escudoAEliminar.Nombre</strong>?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CancelarBorrado" disabled="@Cargando">
+                        Cancelar
+                    </button>
+                    <button type="button" class="btn btn-danger" @onclick="EliminarEscudo" disabled="@Cargando">
+                        Borrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<EscudoViewModel> Escudos { get; set; } = new();
+    private List<PaisViewModel> Paises { get; set; } = new();
+    private List<LigaViewModel> Ligas { get; set; } = new();
+    private HashSet<int> EscudosVolteados { get; set; } = new();
+
+    private string FiltroNombre { get; set; } = string.Empty;
+    private int IdPaisSeleccionado { get; set; } = 0;
+    private int ElementosPorPagina { get; set; } = 8;
+    private int PaginaActual { get; set; } = 1;
+    private bool Cargando { get; set; } = true;
+    private EscudoViewModel? escudoAEliminar;
+
+    private int TotalPaginas => Escudos.Count == 0
+        ? 1
+        : (int)Math.Ceiling((double)Escudos.Count / ElementosPorPagina);
+
+    private IEnumerable<EscudoViewModel> EscudosPaginados => Escudos
+        .Skip((PaginaActual - 1) * ElementosPorPagina)
+        .Take(ElementosPorPagina);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Cargando = true;
+            Paises = await PaisService.FindAll();
+            Ligas = await LigaService.FindAll();
+            Escudos = await EscudoService.FindAll();
+        }
+        finally
+        {
+            Cargando = false;
+        }
+    }
+
+    private void OnCantidadPorPaginaChanged(ChangeEventArgs e)
+    {
+        if (Cargando) return;
+
+        if (int.TryParse(e.Value?.ToString(), out int cantidad) && (cantidad == 4 || cantidad == 8 || cantidad == 12))
+        {
+            ElementosPorPagina = cantidad;
+            PaginaActual = 1;
+            EscudosVolteados.Clear();
+        }
+    }
+
+    private async Task OnKeyDownFiltro(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !Cargando)
+        {
+            await FiltrarEscudos();
+        }
+    }
+
+    private async Task FiltrarEscudos()
+    {
+        if (Cargando) return;
+
+        try
+        {
+            Cargando = true;
+            PaginaActual = 1;
+            EscudosVolteados.Clear();
+            await CargarEscudosConFiltros();
+        }
+        finally
+        {
+            Cargando = false;
+        }
+    }
+
+    private async Task CargarEscudosConFiltros()
+    {
+        bool tieneNombre = !string.IsNullOrWhiteSpace(FiltroNombre);
+        bool tienePais = IdPaisSeleccionado > 0;
+
+        if (tienePais && tieneNombre)
+        {
+            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
+            List<EscudoViewModel> porPais = await EscudoService.FilterByPais(filtroPais);
+            Escudos = porPais
+                .Where(e => e.Nombre.Contains(FiltroNombre.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        else if (tienePais)
+        {
+            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
+            Escudos = await EscudoService.FilterByPais(filtroPais);
+        }
+        else if (tieneNombre)
+        {
+            Escudos = await EscudoService.FilterByName(FiltroNombre.Trim());
+        }
+        else
+        {
+            Escudos = await EscudoService.FindAll();
+        }
+
+        if (PaginaActual > TotalPaginas)
+        {
+            PaginaActual = TotalPaginas;
+        }
+    }
+
+    private async Task LimpiarFiltro()
+    {
+        if (Cargando) return;
+
+        FiltroNombre = string.Empty;
+        IdPaisSeleccionado = 0;
+        await FiltrarEscudos();
+    }
+
+    private void IrAPrimera()
+    {
+        if (!Cargando)
+        {
+            PaginaActual = 1;
+            EscudosVolteados.Clear();
+        }
+    }
+
+    private void IrAAnterior()
+    {
+        if (!Cargando && PaginaActual > 1)
+        {
+            PaginaActual--;
+            EscudosVolteados.Clear();
+        }
+    }
+
+    private void IrASiguiente()
+    {
+        if (!Cargando && PaginaActual < TotalPaginas)
+        {
+            PaginaActual++;
+            EscudosVolteados.Clear();
+        }
+    }
+
+    private void IrAUltima()
+    {
+        if (!Cargando)
+        {
+            PaginaActual = TotalPaginas;
+            EscudosVolteados.Clear();
+        }
+    }
+
+    private void ToggleVoltear(int id)
+    {
+        if (Cargando) return;
+
+        if (!EscudosVolteados.Add(id))
+        {
+            EscudosVolteados.Remove(id);
+        }
+    }
+
+    private string ObtenerNombrePais(int idPais)
+    {
+        return Paises.FirstOrDefault(p => p.Id == idPais)?.Nombre ?? "Sin país";
+    }
+
+    private string ObtenerNombreLiga(int idLiga)
+    {
+        return Ligas.FirstOrDefault(l => l.Id == idLiga)?.Nombre ?? "Sin liga";
+    }
+
+    private string ObtenerClaseRareza(Rareza rareza)
+    {
+        return rareza switch
+        {
+            Rareza.COMUN => "bg-secondary",
+            Rareza.RARO => "bg-primary",
+            Rareza.SUPERRARO => "bg-info text-dark",
+            Rareza.MEGARARO => "bg-warning text-dark",
+            Rareza.EXOTICO => "bg-danger",
+            _ => "bg-dark"
+        };
+    }
+
+    private void NuevoEscudo()
+    {
+        if (Cargando) return;
+        Nav.NavigateTo("/escudos/nuevo");
+    }
+
+    private void EditarEscudo(int id)
+    {
+        if (Cargando) return;
+        Nav.NavigateTo($"/escudos/editar/{id}");
+    }
+
+    private void ConfirmarBorrado(EscudoViewModel escudo)
+    {
+        if (Cargando) return;
+        escudoAEliminar = escudo;
+    }
+
+    private void CancelarBorrado()
+    {
+        if (Cargando) return;
+        escudoAEliminar = null;
+    }
+
+    private async Task EliminarEscudo()
+    {
+        if (escudoAEliminar == null || Cargando) return;
+
+        try
+        {
+            Cargando = true;
+            await EscudoService.Delete(escudoAEliminar.Id);
+            escudoAEliminar = null;
+            EscudosVolteados.Clear();
+            await CargarEscudosConFiltros();
+        }
+        finally
+        {
+            Cargando = false;
+        }
+    }
+}
