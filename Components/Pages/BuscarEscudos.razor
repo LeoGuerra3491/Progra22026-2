@@ -10,24 +10,54 @@
     <!-- Barra superior: Filtros a la izquierda y botón crear a la derecha -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div class="d-flex flex-wrap align-items-center gap-2">
+            <!-- Filtro por nombre (con Enter o botón Filtrar) -->
             <input type="text"
                    class="form-control"
-                   style="min-width: 220px;"
+                   style="min-width: 220px; width: auto;"
                    placeholder="Buscar escudo por nombre..."
                    @bind="FiltroNombre"
                    @bind:event="oninput"
                    @onkeydown="OnKeyDownFiltro"
                    disabled="@Cargando" />
 
-            <select class="form-select w-auto"
-                    @bind="IdPaisSeleccionado"
-                    disabled="@Cargando">
-                <option value="0">Todos los países</option>
-                @foreach (var pais in Paises)
+            <!-- Filtro de País buscable, seleccionable y con scroll -->
+            <div class="position-relative" style="min-width: 230px;">
+                <input type="text"
+                       class="form-control"
+                       placeholder="Todos los países..."
+                       value="@TextoPaisFiltro"
+                       @oninput="OnPaisFiltroInput"
+                       @onfocus="() => MostrarListaPaises = true"
+                       disabled="@Cargando" />
+
+                @if (MostrarListaPaises && !Cargando)
                 {
-                    <option value="@pais.Id">@pais.Nombre</option>
+                    <div class="dropdown-menu show w-100 shadow-sm mt-1 p-0"
+                         style="max-height: 220px; overflow-y: auto; z-index: 1050;">
+                        <button type="button"
+                                class="dropdown-item @(IdPaisSeleccionado == 0 ? "active" : "")"
+                                @onclick="() => SeleccionarPais(null)">
+                            Todos los países
+                        </button>
+
+                        @foreach (var pais in PaisesFiltradosDropdown)
+                        {
+                            <button type="button"
+                                    class="dropdown-item @(IdPaisSeleccionado == pais.Id ? "active" : "")"
+                                    @onclick="() => SeleccionarPais(pais)">
+                                @pais.Nombre
+                            </button>
+                        }
+
+                        @if (!PaisesFiltradosDropdown.Any())
+                        {
+                            <span class="dropdown-item-text text-muted small">
+                                No se encontraron países
+                            </span>
+                        }
+                    </div>
                 }
-            </select>
+            </div>
 
             <select class="form-select w-auto"
                     value="@ElementosPorPagina"
@@ -231,11 +261,19 @@
     private HashSet<int> EscudosVolteados { get; set; } = new();
 
     private string FiltroNombre { get; set; } = string.Empty;
+    private string TextoPaisFiltro { get; set; } = string.Empty;
+    private bool MostrarListaPaises { get; set; } = false;
     private int IdPaisSeleccionado { get; set; } = 0;
+
     private int ElementosPorPagina { get; set; } = 8;
     private int PaginaActual { get; set; } = 1;
     private bool Cargando { get; set; } = true;
     private EscudoViewModel? escudoAEliminar;
+
+    private IEnumerable<PaisViewModel> PaisesFiltradosDropdown =>
+        string.IsNullOrWhiteSpace(TextoPaisFiltro)
+            ? Paises
+            : Paises.Where(p => p.Nombre.Contains(TextoPaisFiltro.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private int TotalPaginas => Escudos.Count == 0
         ? 1
@@ -271,6 +309,31 @@
         }
     }
 
+    private void OnPaisFiltroInput(ChangeEventArgs e)
+    {
+        TextoPaisFiltro = e.Value?.ToString() ?? string.Empty;
+        MostrarListaPaises = true;
+    }
+
+    private async Task SeleccionarPais(PaisViewModel? pais)
+    {
+        MostrarListaPaises = false;
+
+        if (pais == null)
+        {
+            IdPaisSeleccionado = 0;
+            TextoPaisFiltro = string.Empty;
+        }
+        else
+        {
+            IdPaisSeleccionado = pais.Id;
+            TextoPaisFiltro = pais.Nombre;
+        }
+
+        // Filtra automáticamente al seleccionar un país
+        await FiltrarEscudos();
+    }
+
     private void OnCantidadPorPaginaChanged(ChangeEventArgs e)
     {
         if (Cargando) return;
@@ -287,6 +350,7 @@
     {
         if (e.Key == "Enter" && !Cargando)
         {
+            MostrarListaPaises = false;
             await FiltrarEscudos();
         }
     }
@@ -298,6 +362,7 @@
         try
         {
             Cargando = true;
+            MostrarListaPaises = false;
             PaginaActual = 1;
             EscudosVolteados.Clear();
             await CargarEscudosConFiltros();
@@ -346,7 +411,9 @@
         if (Cargando) return;
 
         FiltroNombre = string.Empty;
+        TextoPaisFiltro = string.Empty;
         IdPaisSeleccionado = 0;
+        MostrarListaPaises = false;
         await FiltrarEscudos();
     }
 
