@@ -285,4 +285,41 @@
     private void NuevaLiga()
     {
         if (Cargando) return;
-        Nav.
+        Nav.NavigateTo("/ligas/nuevo");
+    }
+
+    private void EditarLiga(int id)
+    {
+        if (Cargando) return;
+        Nav.NavigateTo($"/ligas/editar/{id}");
+    }
+
+    private void ConfirmarBorrado(LigaViewModel liga)
+    {
+        if (Cargando) return;
+        ligaAEliminar = liga;
+    }
+
+    private void CancelarBorrado()
+    {
+        if (Cargando) return;
+        ligaAEliminar = null;
+    }
+
+    private async Task EliminarLiga()
+    {
+        if (ligaAEliminar == null || Cargando) return;
+
+        try
+        {
+            Cargando = true;
+            await LigaService.Delete(ligaAEliminar.Id);
+            ligaAEliminar = null;
+            await CargarLigasConFiltros();
+        }
+        finally
+        {
+            Cargando = false;
+        }
+    }
+}
