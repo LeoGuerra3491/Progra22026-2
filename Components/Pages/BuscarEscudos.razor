@@ -13,7 +13,7 @@
             <!-- Filtro por nombre (con Enter o botón Filtrar) -->
             <input type="text"
                    class="form-control"
-                   style="min-width: 220px; width: auto;"
+                   style="min-width: 200px; width: auto;"
                    placeholder="Buscar escudo por nombre..."
                    @bind="FiltroNombre"
                    @bind:event="oninput"
@@ -21,7 +21,7 @@
                    disabled="@Cargando" />
 
             <!-- Filtro de País buscable, seleccionable y con scroll -->
-            <div class="position-relative" style="min-width: 230px;">
+            <div class="position-relative" style="min-width: 210px;">
                 <input type="text"
                        class="form-control"
                        placeholder="Todos los países..."
@@ -59,6 +59,34 @@
                 }
             </div>
 
+            <!-- Filtro de Liga (depende del País seleccionado) -->
+            <select class="form-select w-auto"
+                    style="min-width: 190px;"
+                    value="@IdLigaSeleccionada"
+                    @onchange="OnLigaChanged"
+                    disabled="@(Cargando || CargandoLigas || IdPaisSeleccionado == 0)">
+                @if (CargandoLigas)
+                {
+                    <option value="0">Cargando ligas...</option>
+                }
+                else if (IdPaisSeleccionado == 0)
+                {
+                    <option value="0">-- Seleccione un país --</option>
+                }
+                else if (!LigasFiltradasPorPais.Any())
+                {
+                    <option value="0">-- Sin ligas registradas --</option>
+                }
+                else
+                {
+                    <option value="0">Todas las ligas</option>
+                    @foreach (var liga in LigasFiltradasPorPais)
+                    {
+                        <option value="@liga.Id">@liga.Nombre (Div. @liga.Division)</option>
+                    }
+                }
+            </select>
+
             <select class="form-select w-auto"
                     value="@ElementosPorPagina"
                     @onchange="OnCantidadPorPaginaChanged"
@@ -89,7 +117,7 @@
         </button>
     </div>
 
-    <!-- Título dinámico según el país filtrado -->
+    <!-- Título dinámico según el país y la liga filtrada -->
     <div class="mb-3">
         <h4 class="fw-bold mb-0">@TituloListado</h4>
     </div>
@@ -261,6 +289,7 @@
     private List<EscudoViewModel> Escudos { get; set; } = new();
     private List<PaisViewModel> Paises { get; set; } = new();
     private List<LigaViewModel> Ligas { get; set; } = new();
+    private List<LigaViewModel> LigasFiltradasPorPais { get; set; } = new();
     private Dictionary<int, string> NombresPaises { get; set; } = new();
     private Dictionary<int, string> NombresLigas { get; set; } = new();
     private HashSet<int> EscudosVolteados { get; set; } = new();
@@ -270,15 +299,29 @@
     private string TextoBusquedaPais { get; set; } = string.Empty;
     private bool MostrarListaPaises { get; set; } = false;
     private int IdPaisSeleccionado { get; set; } = 0;
+    private int IdLigaSeleccionada { get; set; } = 0;
 
     private int ElementosPorPagina { get; set; } = 8;
     private int PaginaActual { get; set; } = 1;
     private bool Cargando { get; set; } = true;
+    private bool CargandoLigas { get; set; } = false;
     private EscudoViewModel? escudoAEliminar;
 
-    private string TituloListado => IdPaisSeleccionado > 0
-        ? $"Clubes de {ObtenerNombrePais(IdPaisSeleccionado)}"
-        : "Clubes de todo el mundo";
+    private string TituloListado
+    {
+        get
+        {
+            if (IdPaisSeleccionado > 0 && IdLigaSeleccionada > 0)
+            {
+                return $"Clubes de {ObtenerNombreLiga(IdLigaSeleccionada)} ({ObtenerNombrePais(IdPaisSeleccionado)})";
+            }
+            if (IdPaisSeleccionado > 0)
+            {
+                return $"Clubes de {ObtenerNombrePais(IdPaisSeleccionado)}";
+            }
+            return "Clubes de todo el mundo";
+        }
+    }
 
     private IEnumerable<PaisViewModel> PaisesFiltradosDropdown =>
         string.IsNullOrWhiteSpace(TextoBusquedaPais)
@@ -336,19 +379,47 @@
     {
         MostrarListaPaises = false;
         TextoBusquedaPais = string.Empty;
+        IdLigaSeleccionada = 0; // Reinicia la liga al cambiar de país
 
         if (pais == null)
         {
             IdPaisSeleccionado = 0;
             TextoInputPais = string.Empty;
+            LigasFiltradasPorPais = new List<LigaViewModel>();
         }
         else
         {
             IdPaisSeleccionado = pais.Id;
             TextoInputPais = pais.Nombre;
+            await CargarLigasPorPais(pais.Id);
         }
 
         await FiltrarEscudos();
+    }
+
+    private async Task CargarLigasPorPais(int idPais)
+    {
+        try
+        {
+            CargandoLigas = true;
+            PaisDTO filtroPais = new PaisDTO { Id = idPais };
+            LigasFiltradasPorPais = await LigaService.FilterByPais(filtroPais);
+        }
+        finally
+        {
+            CargandoLigas = false;
+        }
+    }
+
+    private async Task OnLigaChanged(ChangeEventArgs e)
+    {
+        if (Cargando) return;
+
+        if (int.TryParse(e.Value?.ToString(), out int idLiga))
+        {
+            IdLigaSeleccionada = idLiga;
+            await FiltrarEscudos();
+        }
     }
 
     private void OnCantidadPorPaginaChanged(ChangeEventArgs e)
@@ -394,19 +465,23 @@
     {
         bool tieneNombre = !string.IsNullOrWhiteSpace(FiltroNombre);
         bool tienePais = IdPaisSeleccionado > 0;
+        bool tieneLiga = IdLigaSeleccionada > 0;
 
-        if (tienePais && tieneNombre)
+        if (tieneLiga)
         {
-            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
-            List<EscudoViewModel> porPais = await EscudoService.FilterByPais(filtroPais);
-            Escudos = porPais
-                .Where(e => e.Nombre.Contains(FiltroNombre.Trim(), StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            LigaDTO filtroLiga = new LigaDTO { Id = IdLigaSeleccionada };
+            List<EscudoViewModel> porLiga = await EscudoService.FilterByLiga(filtroLiga);
+            Escudos = tieneNombre
+                ? porLiga.Where(e => e.Nombre.Contains(FiltroNombre.Trim(), StringComparison.OrdinalIgnoreCase)).ToList()
+                : porLiga;
         }
         else if (tienePais)
         {
             PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
-            Escudos = await EscudoService.FilterByPais(filtroPais);
+            List<EscudoViewModel> porPais = await EscudoService.FilterByPais(filtroPais);
+            Escudos = tieneNombre
+                ? porPais.Where(e => e.Nombre.Contains(FiltroNombre.Trim(), StringComparison.OrdinalIgnoreCase)).ToList()
+                : porPais;
         }
         else if (tieneNombre)
         {
@@ -431,6 +506,8 @@
         TextoInputPais = string.Empty;
         TextoBusquedaPais = string.Empty;
         IdPaisSeleccionado = 0;
+        IdLigaSeleccionada = 0;
+        LigasFiltradasPorPais = new List<LigaViewModel>();
         MostrarListaPaises = false;
         await FiltrarEscudos();
     }
