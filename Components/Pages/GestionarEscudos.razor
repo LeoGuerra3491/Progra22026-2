@@ -1,4 +1,4 @@
-@page "/escudos/nuevo"
+@pa@page "/escudos/nuevo"
 @page "/escudos/editar/{Id:int}"
 @inject IEscudoService EscudoService
 @inject IPaisService PaisService
@@ -42,19 +42,29 @@
                             <ValidationMessage For="() => ViewModel.Descripcion" class="text-danger small" />
                         </div>
 
+                        <!-- País buscable + seleccionable -->
                         <div class="mb-3">
                             <label class="form-label fw-semibold">País</label>
-                            <select tabindex="4"
-                                    class="form-select"
-                                    value="@ViewModel.IdPais"
-                                    @onchange="OnPaisChanged"
-                                    disabled="@(Procesando || CargandoLigas)">
-                                <option value="0">-- Seleccione un país --</option>
+                            <input tabindex="4"
+                                   type="text"
+                                   class="form-control"
+                                   list="listaPaises"
+                                   placeholder="Escriba o seleccione un país..."
+                                   value="@TextoPais"
+                                   @oninput="OnPaisInput"
+                                   disabled="@(Procesando || CargandoLigas)" />
+                            <datalist id="listaPaises">
                                 @foreach (var pais in Paises)
                                 {
-                                    <option value="@pais.Id">@pais.Nombre</option>
+                                    <option value="@pais.Nombre"></option>
                                 }
-                            </select>
+                            </datalist>
+                            @if (!string.IsNullOrWhiteSpace(TextoPais) && ViewModel.IdPais == 0)
+                            {
+                                <div class="text-warning small mt-1">
+                                    Seleccione un país válido de la lista.
+                                </div>
+                            }
                             <ValidationMessage For="() => ViewModel.IdPais" class="text-danger small" />
                         </div>
 
@@ -156,6 +166,7 @@
     private List<LigaViewModel> LigasFiltradas { get; set; } = new();
     private Rareza[] Rarezas { get; } = Enum.GetValues<Rareza>();
 
+    private string TextoPais { get; set; } = string.Empty;
     private string? MensajeError { get; set; }
     private bool Procesando { get; set; } = false;
     private bool CargandoLigas { get; set; } = false;
@@ -167,6 +178,7 @@
         if (Id == null)
         {
             ViewModel = new EscudoViewModel();
+            TextoPais = string.Empty;
             LigasFiltradas = new List<LigaViewModel>();
             return;
         }
@@ -182,25 +194,33 @@
 
         if (ViewModel.IdPais > 0)
         {
+            var paisActual = Paises.FirstOrDefault(p => p.Id == ViewModel.IdPais);
+            TextoPais = paisActual?.Nombre ?? string.Empty;
             await CargarLigasPorPais(ViewModel.IdPais);
         }
     }
 
-    private async Task OnPaisChanged(ChangeEventArgs e)
+    private async Task OnPaisInput(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out int idPais))
-        {
-            ViewModel.IdPais = idPais;
-            ViewModel.IdLiga = 0; // Reinicia la liga para evitar inconsistencias
+        TextoPais = e.Value?.ToString() ?? string.Empty;
 
-            if (idPais > 0)
+        var paisEncontrado = Paises.FirstOrDefault(p =>
+            string.Equals(p.Nombre, TextoPais.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (paisEncontrado != null)
+        {
+            if (ViewModel.IdPais != paisEncontrado.Id)
             {
-                await CargarLigasPorPais(idPais);
+                ViewModel.IdPais = paisEncontrado.Id;
+                ViewModel.IdLiga = 0;
+                await CargarLigasPorPais(paisEncontrado.Id);
             }
-            else
-            {
-                LigasFiltradas = new List<LigaViewModel>();
-            }
+        }
+        else
+        {
+            ViewModel.IdPais = 0;
+            ViewModel.IdLiga = 0;
+            LigasFiltradas = new List<LigaViewModel>();
         }
     }
 
@@ -229,7 +249,7 @@
 
         if (ViewModel.IdPais <= 0)
         {
-            MensajeError = "Debe seleccionar un país.";
+            MensajeError = "Debe seleccionar un país válido de la lista.";
             return;
         }
 
