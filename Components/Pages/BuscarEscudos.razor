@@ -7,17 +7,27 @@
 <PageTitle>Escudos</PageTitle>
 
 <div class="container py-4">
-    <!-- Barra superior: Filtro a la izquierda y botón crear a la derecha -->
+    <!-- Barra superior: Filtros a la izquierda y botón crear a la derecha -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div class="d-flex flex-wrap align-items-center gap-2">
             <input type="text"
                    class="form-control"
-                   style="min-width: 240px;"
+                   style="min-width: 220px;"
                    placeholder="Buscar escudo por nombre..."
                    @bind="FiltroNombre"
                    @bind:event="oninput"
                    @onkeydown="OnKeyDownFiltro"
                    disabled="@Cargando" />
+
+            <select class="form-select w-auto"
+                    @bind="IdPaisSeleccionado"
+                    disabled="@Cargando">
+                <option value="0">Todos los países</option>
+                @foreach (var pais in Paises)
+                {
+                    <option value="@pais.Id">@pais.Nombre</option>
+                }
+            </select>
 
             <button class="btn btn-primary"
                     @onclick="FiltrarEscudos"
@@ -168,6 +178,7 @@
     private HashSet<int> EscudosVolteados { get; set; } = new();
 
     private string FiltroNombre { get; set; } = string.Empty;
+    private int IdPaisSeleccionado { get; set; } = 0;
     private bool Cargando { get; set; } = true;
     private EscudoViewModel? escudoAEliminar;
 
@@ -202,19 +213,39 @@
         {
             Cargando = true;
             EscudosVolteados.Clear();
-
-            if (string.IsNullOrWhiteSpace(FiltroNombre))
-            {
-                Escudos = await EscudoService.FindAll();
-            }
-            else
-            {
-                Escudos = await EscudoService.FilterByName(FiltroNombre.Trim());
-            }
+            await CargarEscudosConFiltros();
         }
         finally
         {
             Cargando = false;
+        }
+    }
+
+    private async Task CargarEscudosConFiltros()
+    {
+        bool tieneNombre = !string.IsNullOrWhiteSpace(FiltroNombre);
+        bool tienePais = IdPaisSeleccionado > 0;
+
+        if (tienePais && tieneNombre)
+        {
+            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
+            List<EscudoViewModel> porPais = await EscudoService.FilterByPais(filtroPais);
+            Escudos = porPais
+                .Where(e => e.Nombre.Contains(FiltroNombre.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        else if (tienePais)
+        {
+            PaisDTO filtroPais = new PaisDTO { Id = IdPaisSeleccionado };
+            Escudos = await EscudoService.FilterByPais(filtroPais);
+        }
+        else if (tieneNombre)
+        {
+            Escudos = await EscudoService.FilterByName(FiltroNombre.Trim());
+        }
+        else
+        {
+            Escudos = await EscudoService.FindAll();
         }
     }
 
@@ -223,6 +254,7 @@
         if (Cargando) return;
 
         FiltroNombre = string.Empty;
+        IdPaisSeleccionado = 0;
         await FiltrarEscudos();
     }
 
@@ -290,15 +322,7 @@
             await EscudoService.Delete(escudoAEliminar.Id);
             escudoAEliminar = null;
             EscudosVolteados.Clear();
-
-            if (string.IsNullOrWhiteSpace(FiltroNombre))
-            {
-                Escudos = await EscudoService.FindAll();
-            }
-            else
-            {
-                Escudos = await EscudoService.FilterByName(FiltroNombre.Trim());
-            }
+            await CargarEscudosConFiltros();
         }
         finally
         {
