@@ -1,0 +1,104 @@
+@page "/escudos/nuevo"
+@page "/escudos/editar/{Id:int}"
+@inject IEscudoService EscudoService
+@inject IPaisService PaisService
+@inject ILigaService LigaService
+@inject NavigationManager Nav
+
+<PageTitle>@(Id == null ? "Nuevo Escudo" : "Editar Escudo")</PageTitle>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white py-3">
+                    <h4 class="mb-0">@(Id == null ? "Nuevo escudo" : "Editar escudo")</h4>
+                </div>
+
+                <div class="card-body p-4">
+                    @if (MensajeError != null)
+                    {
+                        <div class="alert alert-danger">@MensajeError</div>
+                    }
+
+                    <EditForm Model="ViewModel" OnValidSubmit="Guardar">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Nombre</label>
+                            <InputText tabindex="1" class="form-control" placeholder="Ej. Real Madrid" @bind-Value="ViewModel.Nombre" disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.Nombre" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Año de fundación</label>
+                            <InputNumber tabindex="2" class="form-control" @bind-Value="ViewModel.Anio_fundacion" disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.Anio_fundacion" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Descripción</label>
+                            <InputTextArea tabindex="3" class="form-control" rows="3" placeholder="Breve descripción del escudo..." @bind-Value="ViewModel.Descripcion" disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.Descripcion" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">País</label>
+                            <select tabindex="4"
+                                    class="form-select"
+                                    value="@ViewModel.IdPais"
+                                    @onchange="OnPaisChanged"
+                                    disabled="@(Procesando || CargandoLigas)">
+                                <option value="0">-- Seleccione un país --</option>
+                                @foreach (var pais in Paises)
+                                {
+                                    <option value="@pais.Id">@pais.Nombre</option>
+                                }
+                            </select>
+                            <ValidationMessage For="() => ViewModel.IdPais" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Liga</label>
+                            <InputSelect tabindex="5"
+                                         class="form-select"
+                                         @bind-Value="ViewModel.IdLiga"
+                                         disabled="@(Procesando || CargandoLigas || ViewModel.IdPais == 0)">
+                                @if (CargandoLigas)
+                                {
+                                    <option value="0">Cargando ligas...</option>
+                                }
+                                else if (ViewModel.IdPais == 0)
+                                {
+                                    <option value="0">-- Primero seleccione un país --</option>
+                                }
+                                else if (!LigasFiltradas.Any())
+                                {
+                                    <option value="0">-- No hay ligas registradas para este país --</option>
+                                }
+                                else
+                                {
+                                    <option value="0">-- Seleccione una liga --</option>
+                                    @foreach (var liga in LigasFiltradas)
+                                    {
+                                        <option value="@liga.Id">@liga.Nombre (Div. @liga.Division)</option>
+                                    }
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => ViewModel.IdLiga" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Rareza</label>
+                            <InputSelect tabindex="6" class="form-select" @bind-Value="ViewModel.Rareza" disabled="@Procesando">
+                                @foreach (Rareza rareza in Rarezas)
+                                {
+                                    <option value="@rareza">@rareza</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => ViewModel.Rareza" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">URL de la Imagen</label>
+                            <InputText tabindex="7" class="form-control" placeholder="https://..." @
