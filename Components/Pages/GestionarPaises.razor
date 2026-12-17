@@ -19,24 +19,35 @@
                         <div class="alert alert-danger">@MensajeError</div>
                     }
 
-                    <EditForm Model="ViewModel" OnValidSubmit="Guardar">
+                    <EditForm Model="ViewModel" OnValidSubmit="SolicitarConfirmacion">
                         <DataAnnotationsValidator />
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">Nombre</label>
-                            <InputText tabindex="1" class="form-control" placeholder="Ej. Perú" @bind-Value="ViewModel.Nombre" />
+                            <InputText tabindex="1"
+                                       class="form-control"
+                                       placeholder="Ej. Perú"
+                                       @bind-Value="ViewModel.Nombre"
+                                       disabled="@(Procesando || MostrarConfirmacion)" />
                             <ValidationMessage For="() => ViewModel.Nombre" class="text-danger small" />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">Código ISO</label>
-                            <InputText tabindex="2" class="form-control" placeholder="Ej. PE" @bind-Value="ViewModel.Codigo_iso" />
+                            <InputText tabindex="2"
+                                       class="form-control"
+                                       placeholder="Ej. PE"
+                                       @bind-Value="ViewModel.Codigo_iso"
+                                       disabled="@(Procesando || MostrarConfirmacion)" />
                             <ValidationMessage For="() => ViewModel.Codigo_iso" class="text-danger small" />
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">Continente</label>
-                            <InputSelect tabindex="3" class="form-select" @bind-Value="ViewModel.Continente">
+                            <InputSelect tabindex="3"
+                                         class="form-select"
+                                         @bind-Value="ViewModel.Continente"
+                                         disabled="@(Procesando || MostrarConfirmacion)">
                                 @foreach (Continente continente in Continentes)
                                 {
                                     <option value="@continente">@continente</option>
@@ -46,7 +57,11 @@
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">URL de la Imagen</label>
-                            <InputText tabindex="4" class="form-control" placeholder="https://..." @bind-Value="ViewModel.ImgaenUrl" />
+                            <InputText tabindex="4"
+                                       class="form-control"
+                                       placeholder="https://..."
+                                       @bind-Value="ViewModel.ImgaenUrl"
+                                       disabled="@(Procesando || MostrarConfirmacion)" />
                             <ValidationMessage For="() => ViewModel.ImgaenUrl" class="text-danger small" />
                         </div>
 
@@ -62,8 +77,19 @@
                         }
 
                         <div class="d-flex justify-content-end gap-2 pt-2">
-                            <a tabindex="6" class="btn btn-outline-secondary" href="/paises">Cancelar</a>
-                            <button tabindex="5" type="submit" class="btn btn-primary">Guardar</button>
+                            <button tabindex="6"
+                                    type="button"
+                                    class="btn btn-outline-secondary"
+                                    disabled="@(Procesando || MostrarConfirmacion)"
+                                    @onclick="Cancelar">
+                                Cancelar
+                            </button>
+                            <button tabindex="5"
+                                    type="submit"
+                                    class="btn btn-primary"
+                                    disabled="@(Procesando || MostrarConfirmacion)">
+                                Guardar
+                            </button>
                         </div>
                     </EditForm>
                 </div>
@@ -72,6 +98,51 @@
     </div>
 </div>
 
+@if (MostrarConfirmacion)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirmar guardado</h5>
+                    <button type="button"
+                            class="btn-close"
+                            @onclick="CerrarConfirmacion"
+                            disabled="@Procesando"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">
+                        ¿Está seguro de @(Id == null ? "guardar" : "actualizar") el país
+                        <strong>@ViewModel.Nombre</strong>?
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button"
+                            class="btn btn-secondary"
+                            @onclick="CerrarConfirmacion"
+                            disabled="@Procesando">
+                        No, cancelar
+                    </button>
+                    <button type="button"
+                            class="btn btn-primary"
+                            @onclick="ConfirmarGuardar"
+                            disabled="@Procesando">
+                        @if (Procesando)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                            <span>Guardando...</span>
+                        }
+                        else
+                        {
+                            <span>Sí, guardar</span>
+                        }
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter]
     public int? Id { get; set; }
@@ -79,6 +150,9 @@
     private PaisViewModel ViewModel { get; set; } = new();
     private string? MensajeError { get; set; }
     private Continente[] Continentes { get; } = Enum.GetValues<Continente>();
+
+    private bool MostrarConfirmacion { get; set; } = false;
+    private bool Procesando { get; set; } = false;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -98,10 +172,28 @@
         ViewModel = pais;
     }
 
-    private async Task Guardar()
+    private void SolicitarConfirmacion()
     {
+        if (Procesando) return;
+        MensajeError = null;
+        MostrarConfirmacion = true;
+    }
+
+    private void CerrarConfirmacion()
+    {
+        if (Procesando) return;
+        MostrarConfirmacion = false;
+    }
+
+    private async Task ConfirmarGuardar()
+    {
+        if (Procesando) return;
+
         try
         {
+            Procesando = true;
+            MensajeError = null;
+
             if (Id == null)
             {
                 await PaisService.Insert(ViewModel);
@@ -116,6 +208,15 @@
         catch (Exception ex)
         {
             MensajeError = ex.Message;
+            MostrarConfirmacion = false;
+            Procesando = false;
         }
+    }
+
+    private void Cancelar()
+    {
+        if (Procesando) return;
+        Procesando = true;
+        Nav.NavigateTo("/paises");
     }
 }
