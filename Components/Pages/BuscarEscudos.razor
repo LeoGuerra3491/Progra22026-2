@@ -68,18 +68,20 @@
             <p class="mt-2 text-muted fw-semibold">Cargando escudos...</p>
         </div>
     }
-    else if (!Escudos.Any())
+    else if (Escudos.Count == 0)
     {
         <div class="alert alert-info">No se encontraron escudos.</div>
     }
     else
     {
+        var paginados = EscudosPaginados;
+
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
-            @foreach (var escudo in EscudosPaginados)
+            @foreach (var escudo in paginados)
             {
                 bool estaVolteada = EscudosVolteados.Contains(escudo.Id);
 
-                <div class="col">
+                <div class="col" @key="escudo.Id">
                     <div class="card h-100 shadow-sm">
                         @if (!estaVolteada)
                         {
@@ -90,6 +92,7 @@
                                 <img src="@escudo.ImagenUrl"
                                      class="card-img-top p-3"
                                      alt="@escudo.Nombre"
+                                     loading="lazy"
                                      style="height: 160px; object-fit: contain;" />
                             </div>
 
@@ -187,7 +190,7 @@
                     </li>
                 </ul>
                 <p class="text-center text-muted small mb-0">
-                    Mostrando @EscudosPaginados.Count() de @Escudos.Count escudos
+                    Mostrando @paginados.Count de @Escudos.Count escudos
                 </p>
             </nav>
         }
@@ -223,6 +226,8 @@
     private List<EscudoViewModel> Escudos { get; set; } = new();
     private List<PaisViewModel> Paises { get; set; } = new();
     private List<LigaViewModel> Ligas { get; set; } = new();
+    private Dictionary<int, string> NombresPaises { get; set; } = new();
+    private Dictionary<int, string> NombresLigas { get; set; } = new();
     private HashSet<int> EscudosVolteados { get; set; } = new();
 
     private string FiltroNombre { get; set; } = string.Empty;
@@ -236,18 +241,29 @@
         ? 1
         : (int)Math.Ceiling((double)Escudos.Count / ElementosPorPagina);
 
-    private IEnumerable<EscudoViewModel> EscudosPaginados => Escudos
+    private List<EscudoViewModel> EscudosPaginados => Escudos
         .Skip((PaginaActual - 1) * ElementosPorPagina)
-        .Take(ElementosPorPagina);
+        .Take(ElementosPorPagina)
+        .ToList();
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
             Cargando = true;
-            Paises = await PaisService.FindAll();
-            Ligas = await LigaService.FindAll();
-            Escudos = await EscudoService.FindAll();
+
+            var tareaPaises = PaisService.FindAll();
+            var tareaLigas = LigaService.FindAll();
+            var tareaEscudos = EscudoService.FindAll();
+
+            await Task.WhenAll(tareaPaises, tareaLigas, tareaEscudos);
+
+            Paises = await tareaPaises;
+            Ligas = await tareaLigas;
+            Escudos = await tareaEscudos;
+
+            NombresPaises = Paises.ToDictionary(p => p.Id, p => p.Nombre);
+            NombresLigas = Ligas.ToDictionary(l => l.Id, l => l.Nombre);
         }
         finally
         {
@@ -381,14 +397,10 @@
     }
 
     private string ObtenerNombrePais(int idPais)
-    {
-        return Paises.FirstOrDefault(p => p.Id == idPais)?.Nombre ?? "Sin país";
-    }
+        => NombresPaises.TryGetValue(idPais, out var nombre) ? nombre : "Sin país";
 
     private string ObtenerNombreLiga(int idLiga)
-    {
-        return Ligas.FirstOrDefault(l => l.Id == idLiga)?.Nombre ?? "Sin liga";
-    }
+        => NombresLigas.TryGetValue(idLiga, out var nombre) ? nombre : "Sin liga";
 
     private string ObtenerClaseRareza(Rareza rareza)
     {
