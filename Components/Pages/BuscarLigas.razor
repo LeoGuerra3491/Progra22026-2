@@ -55,7 +55,7 @@
     else
     {
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
-            @foreach (var liga in Ligas)
+            @foreach (var liga in LigasPaginadas)
             {
                 <div class="col">
                     <div class="card h-100 shadow-sm">
@@ -92,6 +92,44 @@
                 </div>
             }
         </div>
+
+        @if (TotalPaginas > 1)
+        {
+            <nav aria-label="Paginación de ligas" class="mt-4">
+                <ul class="pagination justify-content-center mb-2">
+                    <li class="page-item @(PaginaActual == 1 || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrAPrimera" disabled="@(PaginaActual == 1 || Cargando)">
+                            &laquo; Primero
+                        </button>
+                    </li>
+                    <li class="page-item @(PaginaActual == 1 || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrAAnterior" disabled="@(PaginaActual == 1 || Cargando)">
+                            &lsaquo; Anterior
+                        </button>
+                    </li>
+
+                    <li class="page-item disabled">
+                        <span class="page-link text-dark fw-semibold">
+                            Página @PaginaActual de @TotalPaginas
+                        </span>
+                    </li>
+
+                    <li class="page-item @(PaginaActual == TotalPaginas || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrASiguiente" disabled="@(PaginaActual == TotalPaginas || Cargando)">
+                            Siguiente &rsaquo;
+                        </button>
+                    </li>
+                    <li class="page-item @(PaginaActual == TotalPaginas || Cargando ? "disabled" : "")">
+                        <button class="page-link" @onclick="IrAUltima" disabled="@(PaginaActual == TotalPaginas || Cargando)">
+                            Último &raquo;
+                        </button>
+                    </li>
+                </ul>
+                <p class="text-center text-muted small mb-0">
+                    Mostrando @LigasPaginadas.Count() de @Ligas.Count ligas
+                </p>
+            </nav>
+        }
     }
 </div>
 
@@ -121,12 +159,23 @@
 }
 
 @code {
+    private const int ElementosPorPagina = 8;
+
     private List<LigaViewModel> Ligas { get; set; } = new();
     private List<PaisViewModel> Paises { get; set; } = new();
     private string FiltroNombre { get; set; } = string.Empty;
     private int IdPaisSeleccionado { get; set; } = 0;
     private LigaViewModel? ligaAEliminar;
     private bool Cargando { get; set; } = true;
+    private int PaginaActual { get; set; } = 1;
+
+    private int TotalPaginas => Ligas.Count == 0
+        ? 1
+        : (int)Math.Ceiling((double)Ligas.Count / ElementosPorPagina);
+
+    private IEnumerable<LigaViewModel> LigasPaginadas => Ligas
+        .Skip((PaginaActual - 1) * ElementosPorPagina)
+        .Take(ElementosPorPagina);
 
     protected override async Task OnInitializedAsync()
     {
@@ -157,6 +206,7 @@
         try
         {
             Cargando = true;
+            PaginaActual = 1;
             await CargarLigasConFiltros();
         }
         finally
@@ -191,6 +241,11 @@
         {
             Ligas = await LigaService.FindAll();
         }
+
+        if (PaginaActual > TotalPaginas)
+        {
+            PaginaActual = TotalPaginas;
+        }
     }
 
     private async Task LimpiarFiltro()
@@ -202,6 +257,26 @@
         await FiltrarLigas();
     }
 
+    private void IrAPrimera()
+    {
+        if (!Cargando) PaginaActual = 1;
+    }
+
+    private void IrAAnterior()
+    {
+        if (!Cargando && PaginaActual > 1) PaginaActual--;
+    }
+
+    private void IrASiguiente()
+    {
+        if (!Cargando && PaginaActual < TotalPaginas) PaginaActual++;
+    }
+
+    private void IrAUltima()
+    {
+        if (!Cargando) PaginaActual = TotalPaginas;
+    }
+
     private string ObtenerNombrePais(int idPais)
     {
         return Paises.FirstOrDefault(p => p.Id == idPais)?.Nombre ?? "Sin país";
@@ -210,41 +285,4 @@
     private void NuevaLiga()
     {
         if (Cargando) return;
-        Nav.NavigateTo("/ligas/nuevo");
-    }
-
-    private void EditarLiga(int id)
-    {
-        if (Cargando) return;
-        Nav.NavigateTo($"/ligas/editar/{id}");
-    }
-
-    private void ConfirmarBorrado(LigaViewModel liga)
-    {
-        if (Cargando) return;
-        ligaAEliminar = liga;
-    }
-
-    private void CancelarBorrado()
-    {
-        if (Cargando) return;
-        ligaAEliminar = null;
-    }
-
-    private async Task EliminarLiga()
-    {
-        if (ligaAEliminar == null || Cargando) return;
-
-        try
-        {
-            Cargando = true;
-            await LigaService.Delete(ligaAEliminar.Id);
-            ligaAEliminar = null;
-            await CargarLigasConFiltros();
-        }
-        finally
-        {
-            Cargando = false;
-        }
-    }
-}
+        Nav.
