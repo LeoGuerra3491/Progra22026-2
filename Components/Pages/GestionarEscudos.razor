@@ -101,4 +101,172 @@
 
                         <div class="mb-3">
                             <label class="form-label fw-semibold">URL de la Imagen</label>
-                            <InputText tabindex="7" class="form-control" placeholder="https://..." @
+                            <InputText tabindex="7" class="form-control" placeholder="https://..." @bind-Value="ViewModel.ImagenUrl" disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.ImagenUrl" class="text-danger small" />
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(ViewModel.ImagenUrl))
+                        {
+                            <div class="mb-4 text-center">
+                                <p class="text-muted small mb-1">Vista previa del escudo</p>
+                                <img src="@ViewModel.ImagenUrl"
+                                     alt="Vista previa"
+                                     class="rounded border p-2"
+                                     style="max-height: 140px; object-fit: contain;" />
+                            </div>
+                        }
+
+                        <div class="d-flex justify-content-end gap-2 pt-2">
+                            <button tabindex="9"
+                                    type="button"
+                                    class="btn btn-outline-secondary"
+                                    disabled="@Procesando"
+                                    @onclick="Cancelar">
+                                Cancelar
+                            </button>
+
+                            <button tabindex="8"
+                                    type="submit"
+                                    class="btn btn-primary"
+                                    disabled="@(Procesando || CargandoLigas)">
+                                @if (Procesando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                    <span>Guardando...</span>
+                                }
+                                else
+                                {
+                                    <span>Guardar</span>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    private EscudoViewModel ViewModel { get; set; } = new();
+    private List<PaisViewModel> Paises { get; set; } = new();
+    private List<LigaViewModel> LigasFiltradas { get; set; } = new();
+    private Rareza[] Rarezas { get; } = Enum.GetValues<Rareza>();
+
+    private string? MensajeError { get; set; }
+    private bool Procesando { get; set; } = false;
+    private bool CargandoLigas { get; set; } = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Paises = await PaisService.FindAll();
+
+        if (Id == null)
+        {
+            ViewModel = new EscudoViewModel();
+            LigasFiltradas = new List<LigaViewModel>();
+            return;
+        }
+
+        EscudoViewModel? escudo = await EscudoService.FindById(Id.Value);
+        if (escudo == null)
+        {
+            Nav.NavigateTo("/escudos");
+            return;
+        }
+
+        ViewModel = escudo;
+
+        if (ViewModel.IdPais > 0)
+        {
+            await CargarLigasPorPais(ViewModel.IdPais);
+        }
+    }
+
+    private async Task OnPaisChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int idPais))
+        {
+            ViewModel.IdPais = idPais;
+            ViewModel.IdLiga = 0; // Reinicia la liga para evitar inconsistencias
+
+            if (idPais > 0)
+            {
+                await CargarLigasPorPais(idPais);
+            }
+            else
+            {
+                LigasFiltradas = new List<LigaViewModel>();
+            }
+        }
+    }
+
+    private async Task CargarLigasPorPais(int idPais)
+    {
+        try
+        {
+            CargandoLigas = true;
+            PaisDTO filtroPais = new PaisDTO { Id = idPais };
+            LigasFiltradas = await LigaService.FilterByPais(filtroPais);
+        }
+        catch (Exception ex)
+        {
+            MensajeError = $"Error al cargar las ligas del país: {ex.Message}";
+            LigasFiltradas = new List<LigaViewModel>();
+        }
+        finally
+        {
+            CargandoLigas = false;
+        }
+    }
+
+    private async Task Guardar()
+    {
+        if (Procesando) return;
+
+        if (ViewModel.IdPais <= 0)
+        {
+            MensajeError = "Debe seleccionar un país.";
+            return;
+        }
+
+        if (ViewModel.IdLiga <= 0)
+        {
+            MensajeError = "Debe seleccionar una liga válida perteneciente al país elegido.";
+            return;
+        }
+
+        try
+        {
+            Procesando = true;
+            MensajeError = null;
+
+            if (Id == null)
+            {
+                await EscudoService.Insert(ViewModel);
+            }
+            else
+            {
+                await EscudoService.Update(ViewModel);
+            }
+
+            Nav.NavigateTo("/escudos");
+        }
+        catch (Exception ex)
+        {
+            MensajeError = ex.Message;
+            Procesando = false;
+        }
+    }
+
+    private void Cancelar()
+    {
+        if (Procesando) return;
+
+        Procesando = true;
+        Nav.NavigateTo("/escudos");
+    }
+}
