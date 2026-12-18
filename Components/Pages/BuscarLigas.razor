@@ -8,22 +8,54 @@
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div class="d-flex flex-wrap align-items-center gap-2">
+            <!-- Filtro por nombre (con Enter o botón Filtrar) -->
             <input type="text"
                    class="form-control"
-                   style="min-width: 220px;"
+                   style="min-width: 220px; width: auto;"
                    placeholder="Buscar liga por nombre..."
                    @bind="FiltroNombre"
                    @bind:event="oninput"
                    @onkeydown="OnKeyDownFiltro"
                    disabled="@Cargando" />
 
-            <select class="form-select w-auto" @bind="IdPaisSeleccionado" disabled="@Cargando">
-                <option value="0">Todos los países</option>
-                @foreach (var pais in Paises)
+            <!-- Filtro de País buscable, seleccionable y con scroll (muestra ~4 países) -->
+            <div class="position-relative" style="min-width: 230px;">
+                <input type="text"
+                       class="form-control"
+                       placeholder="Todos los países..."
+                       value="@TextoInputPais"
+                       @oninput="OnPaisFiltroInput"
+                       @onfocus="AbrirListaPaises"
+                       disabled="@Cargando" />
+
+                @if (MostrarListaPaises && !Cargando)
                 {
-                    <option value="@pais.Id">@pais.Nombre</option>
+                    <div class="dropdown-menu show w-100 shadow-sm mt-1 p-0"
+                         style="max-height: 148px; overflow-y: auto; z-index: 1050;">
+                        <button type="button"
+                                class="dropdown-item @(IdPaisSeleccionado == 0 ? "active" : "")"
+                                @onclick="() => SeleccionarPais(null)">
+                            Todos los países
+                        </button>
+
+                        @foreach (var pais in PaisesFiltradosDropdown)
+                        {
+                            <button type="button"
+                                    class="dropdown-item @(IdPaisSeleccionado == pais.Id ? "active" : "")"
+                                    @onclick="() => SeleccionarPais(pais)">
+                                @pais.Nombre
+                            </button>
+                        }
+
+                        @if (!PaisesFiltradosDropdown.Any())
+                        {
+                            <span class="dropdown-item-text text-muted small">
+                                No se encontraron países
+                            </span>
+                        }
+                    </div>
                 }
-            </select>
+            </div>
 
             <button class="btn btn-primary" @onclick="FiltrarLigas" disabled="@Cargando">
                 Filtrar
@@ -37,6 +69,10 @@
         <button class="btn btn-success" @onclick="NuevaLiga" disabled="@Cargando">
             Nueva liga
         </button>
+    </div>
+
+    <div class="mb-3">
+        <h4 class="fw-bold mb-0">@TituloListado</h4>
     </div>
 
     @if (Cargando)
@@ -57,11 +93,13 @@
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
             @foreach (var liga in LigasPaginadas)
             {
-                <div class="col">
+                <div class="col" @key="liga.Id">
                     <div class="card h-100 shadow-sm">
                         <img src="@liga.ImagenUrl"
                              class="card-img-top p-3"
                              alt="@liga.Nombre"
+                             loading="lazy"
+                             decoding="async"
                              style="height: 150px; object-fit: contain;" />
 
                         <div class="card-body text-center d-flex flex-column justify-content-between">
@@ -163,11 +201,26 @@
 
     private List<LigaViewModel> Ligas { get; set; } = new();
     private List<PaisViewModel> Paises { get; set; } = new();
+    private Dictionary<int, string> NombresPaises { get; set; } = new();
+
     private string FiltroNombre { get; set; } = string.Empty;
+    private string TextoInputPais { get; set; } = string.Empty;
+    private string TextoBusquedaPais { get; set; } = string.Empty;
+    private bool MostrarListaPaises { get; set; } = false;
     private int IdPaisSeleccionado { get; set; } = 0;
+
     private LigaViewModel? ligaAEliminar;
     private bool Cargando { get; set; } = true;
     private int PaginaActual { get; set; } = 1;
+
+    private string TituloListado => IdPaisSeleccionado > 0
+        ? $"Ligas de {ObtenerNombrePais(IdPaisSeleccionado)}"
+        : "Ligas de todo el mundo";
+
+    private IEnumerable<PaisViewModel> PaisesFiltradosDropdown =>
+        string.IsNullOrWhiteSpace(TextoBusquedaPais)
+            ? Paises
+            : Paises.Where(p => p.Nombre.Contains(TextoBusquedaPais.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private int TotalPaginas => Ligas.Count == 0
         ? 1
@@ -182,8 +235,15 @@
         try
         {
             Cargando = true;
-            Paises = await PaisService.FindAll();
-            Ligas = await LigaService.FindAll();
+
+            var tareaPaises = PaisService.FindAll();
+            var tareaLigas = LigaService.FindAll();
+
+            await Task.WhenAll(tareaPaises, tareaLigas);
+
+            Paises = await tareaPaises;
+            Ligas = await tareaLigas;
+            NombresPaises = Paises.ToDictionary(p => p.Id, p => p.Nombre);
         }
         finally
         {
@@ -191,10 +251,43 @@
         }
     }
 
+    private void AbrirListaPaises()
+    {
+        TextoBusquedaPais = string.Empty;
+        MostrarListaPaises = true;
+    }
+
+    private void OnPaisFiltroInput(ChangeEventArgs e)
+    {
+        TextoInputPais = e.Value?.ToString() ?? string.Empty;
+        TextoBusquedaPais = TextoInputPais;
+        MostrarListaPaises = true;
+    }
+
+    private async Task SeleccionarPais(PaisViewModel? pais)
+    {
+        MostrarListaPaises = false;
+        TextoBusquedaPais = string.Empty;
+
+        if (pais == null)
+        {
+            IdPaisSeleccionado = 0;
+            TextoInputPais = string.Empty;
+        }
+        else
+        {
+            IdPaisSeleccionado = pais.Id;
+            TextoInputPais = pais.Nombre;
+        }
+
+        await FiltrarLigas();
+    }
+
     private async Task OnKeyDownFiltro(KeyboardEventArgs e)
     {
         if (e.Key == "Enter" && !Cargando)
         {
+            MostrarListaPaises = false;
             await FiltrarLigas();
         }
     }
@@ -206,6 +299,7 @@
         try
         {
             Cargando = true;
+            MostrarListaPaises = false;
             PaginaActual = 1;
             await CargarLigasConFiltros();
         }
@@ -253,7 +347,10 @@
         if (Cargando) return;
 
         FiltroNombre = string.Empty;
+        TextoInputPais = string.Empty;
+        TextoBusquedaPais = string.Empty;
         IdPaisSeleccionado = 0;
+        MostrarListaPaises = false;
         await FiltrarLigas();
     }
 
@@ -278,9 +375,7 @@
     }
 
     private string ObtenerNombrePais(int idPais)
-    {
-        return Paises.FirstOrDefault(p => p.Id == idPais)?.Nombre ?? "Sin país";
-    }
+        => NombresPaises.TryGetValue(idPais, out var nombre) ? nombre : "Sin país";
 
     private void NuevaLiga()
     {
