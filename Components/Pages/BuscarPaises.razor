@@ -9,12 +9,23 @@
         <div class="d-flex flex-wrap align-items-center gap-2">
             <input type="text"
                    class="form-control"
-                   style="min-width: 240px;"
+                   style="min-width: 220px; width: auto;"
                    placeholder="Buscar país por nombre..."
                    @bind="FiltroNombre"
                    @bind:event="oninput"
                    @onkeydown="OnKeyDownFiltro"
                    disabled="@Cargando" />
+
+            <select class="form-select w-auto"
+                    value="@ContinenteSeleccionado"
+                    @onchange="OnContinenteChanged"
+                    disabled="@Cargando">
+                <option value="">Todos los continentes</option>
+                @foreach (var continente in Enum.GetValues<Continente>())
+                {
+                    <option value="@continente">@continente</option>
+                }
+            </select>
 
             <button class="btn btn-primary"
                     @onclick="FiltrarPaises"
@@ -34,6 +45,10 @@
         </button>
     </div>
 
+    <div class="mb-3">
+        <h4 class="fw-bold mb-0">@TituloListado</h4>
+    </div>
+
     @if (Cargando)
     {
         <div class="text-center py-5">
@@ -45,24 +60,27 @@
     }
     else if (!Paises.Any())
     {
-        <div class="alert alert-info">No hay países registrados.</div>
+        <div class="alert alert-info">No se encontraron países.</div>
     }
     else
     {
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
             @foreach (var pais in PaisesPaginados)
             {
-                <div class="col">
+                <div class="col" @key="pais.Id">
                     <div class="card h-100 shadow-sm">
                         <img src="@pais.ImgaenUrl"
                              class="card-img-top"
                              alt="@pais.Nombre"
+                             loading="lazy"
+                             decoding="async"
                              style="height: 150px; object-fit: cover;" />
 
                         <div class="card-body text-center d-flex flex-column justify-content-between">
                             <div class="mb-3">
                                 <h5 class="card-title mb-1">@pais.Nombre</h5>
                                 <p class="text-muted small mb-0">@pais.Codigo_iso</p>
+                                <p class="text-muted small mb-0">@pais.Continente</p>
                             </div>
 
                             <div class="d-flex justify-content-center gap-2">
@@ -153,9 +171,14 @@
 
     private List<PaisViewModel> Paises { get; set; } = new();
     private string FiltroNombre { get; set; } = string.Empty;
+    private string ContinenteSeleccionado { get; set; } = string.Empty;
     private PaisViewModel? paisAEliminar;
     private bool Cargando { get; set; } = true;
     private int PaginaActual { get; set; } = 1;
+
+    private string TituloListado => !string.IsNullOrEmpty(ContinenteSeleccionado)
+        ? $"Países de {ContinenteSeleccionado}"
+        : "Países de todo el mundo";
 
     private int TotalPaginas => Paises.Count == 0
         ? 1
@@ -176,6 +199,14 @@
         {
             Cargando = false;
         }
+    }
+
+    private async Task OnContinenteChanged(ChangeEventArgs e)
+    {
+        if (Cargando) return;
+
+        ContinenteSeleccionado = e.Value?.ToString() ?? string.Empty;
+        await FiltrarPaises();
     }
 
     private async Task OnKeyDownFiltro(KeyboardEventArgs e)
@@ -204,13 +235,27 @@
 
     private async Task CargarPaisesConFiltro()
     {
-        if (string.IsNullOrWhiteSpace(FiltroNombre))
+        bool tieneNombre = !string.IsNullOrWhiteSpace(FiltroNombre);
+        bool tieneContinente = Enum.TryParse<Continente>(ContinenteSeleccionado, out var continente);
+
+        if (tieneContinente && tieneNombre)
         {
-            Paises = await PaisService.FindAll();
+            List<PaisViewModel> porContinente = await PaisService.FilterByContinente(continente);
+            Paises = porContinente
+                .Where(p => p.Nombre.Contains(FiltroNombre.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        else if (tieneContinente)
+        {
+            Paises = await PaisService.FilterByContinente(continente);
+        }
+        else if (tieneNombre)
+        {
+            Paises = await PaisService.FilterByName(FiltroNombre.Trim());
         }
         else
         {
-            Paises = await PaisService.FilterByName(FiltroNombre.Trim());
+            Paises = await PaisService.FindAll();
         }
 
         if (PaginaActual > TotalPaginas)
@@ -224,6 +269,7 @@
         if (Cargando) return;
 
         FiltroNombre = string.Empty;
+        ContinenteSeleccionado = string.Empty;
         await FiltrarPaises();
     }
 
