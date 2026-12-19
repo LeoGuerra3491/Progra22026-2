@@ -1,93 +1,161 @@
 @page "/registro"
-@inject IClienteService ClienteService;
-@inject NavigationManager Nav;
+@inject IUsuarioService UsuarioService
+@inject NavigationManager Nav
 
-<PageTitle>Registro</PageTitle>
+<PageTitle>Futprog - Registro</PageTitle>
 
-<div class="col-md-6 mx-auto">
-    <h3 class="mb-3">Registro de cliente</h3>
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-dark text-white text-center py-3">
+                    <h4 class="mb-0 fw-bold">Registro de jugador</h4>
+                    <small class="text-light opacity-75">Crea tu cuenta en Futprog</small>
+                </div>
 
-    @if (MensajeError != null) {
-        <div class="alert alert-danger">@MensajeError</div>
-    }
+                <div class="card-body p-4">
+                    @if (MensajeError != null)
+                    {
+                        <div class="alert alert-danger py-2 small" role="alert">
+                            @MensajeError
+                        </div>
+                    }
 
-    <EditForm Model="ViewModel" OnValidSubmit="Registrar">
-        <DataAnnotationsValidator />
-        <ValidationSummary />
+                    <EditForm Model="ViewModel" OnValidSubmit="Registrar">
+                        <DataAnnotationsValidator />
 
-        <h5>Cuenta de usuario</h5>
-        <div class="mb-3">
-            <label class="form-label">Usuario (correo electrónico)</label>
-            <InputText tabindex="1" class="form-control" @bind-Value="ViewModel.UserName" />
-            <ValidationMessage For="() => ViewModel.UserName" />
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Contraseña</label>
-            <InputText tabindex="2" type="password" class="form-control" @bind-Value="ViewModel.Password" />
-            <ValidationMessage For="() => ViewModel.Password" />
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Confirmar contraseña</label>
-            <InputText tabindex="3" type="password" class="form-control" @bind-Value="ViewModel.ConfirmarPassword" />
-            <ValidationMessage For="() => ViewModel.ConfirmarPassword" />
-        </div>
+                        <h5 class="fw-semibold border-bottom pb-2 mb-3">Cuenta de usuario</h5>
 
-        <h5 class="mt-4">Datos personales</h5>
-        <div class="mb-3">
-            <label class="form-label">DNI</label>
-            <InputText tabindex="4" class="form-control" @bind-Value="ViewModel.Dni" />
-            <ValidationMessage For="() => ViewModel.Dni" />
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Nombre</label>
-            <InputText tabindex="5" class="form-control" @bind-Value="ViewModel.Nombre" />
-            <ValidationMessage For="() => ViewModel.Nombre" />
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Apellido paterno</label>
-            <InputText tabindex="6" class="form-control" @bind-Value="ViewModel.ApellidoPaterno" />
-            <ValidationMessage For="() => ViewModel.ApellidoPaterno" />
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Género</label>
-            <InputSelect tabindex="7" class="form-select" @bind-Value="ViewModel.Genero">
-                @foreach (Genero genero in Generos) {
-                    <option value="@genero">@genero</option>
-                }
-            </InputSelect>
-        </div>
-        <div class="mb-3">
-            <label class="form-label">Fecha de nacimiento</label>
-            <InputDate tabindex="8" class="form-control" @bind-Value="ViewModel.FechaNacimiento" />
-            <ValidationMessage For="() => ViewModel.FechaNacimiento" />
-        </div>
-        <div class="row mb-3">
-            <div class="col">
-                <label class="form-label">Categoría</label>
-                <input class="form-control" value="@ViewModel.Categoria" disabled />
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Usuario (correo electrónico)</label>
+                            <InputText tabindex="1"
+                                       class="form-control"
+                                       type="email"
+                                       placeholder="ejemplo@correo.com"
+                                       @bind-Value="ViewModel.UserName"
+                                       disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.UserName" class="text-danger small" />
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-semibold">Contraseña</label>
+                                <InputText tabindex="2"
+                                           type="password"
+                                           class="form-control"
+                                           placeholder="••••••••"
+                                           @bind-Value="ViewModel.Password"
+                                           disabled="@Procesando" />
+                                <ValidationMessage For="() => ViewModel.Password" class="text-danger small" />
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-semibold">Confirmar contraseña</label>
+                                <InputText tabindex="3"
+                                           type="password"
+                                           class="form-control"
+                                           placeholder="••••••••"
+                                           @bind-Value="ViewModel.ConfirmarPassword"
+                                           disabled="@Procesando" />
+                                <ValidationMessage For="() => ViewModel.ConfirmarPassword" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <h5 class="fw-semibold border-bottom pb-2 mt-2 mb-3">Perfil de jugador</h5>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Nombre</label>
+                            <InputText tabindex="4"
+                                       class="form-control"
+                                       placeholder="Tu nombre o apodo"
+                                       @bind-Value="ViewModel.Nombre"
+                                       disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.Nombre" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">URL del Avatar</label>
+                            <InputText tabindex="5"
+                                       class="form-control"
+                                       placeholder="https://..."
+                                       @bind-Value="ViewModel.AvatarUrl"
+                                       disabled="@Procesando" />
+                            <ValidationMessage For="() => ViewModel.AvatarUrl" class="text-danger small" />
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(ViewModel.AvatarUrl))
+                        {
+                            <div class="mb-3 text-center">
+                                <p class="text-muted small mb-1">Vista previa del avatar</p>
+                                <img src="@ViewModel.AvatarUrl"
+                                     alt="Vista previa del avatar"
+                                     class="rounded-circle border p-1 shadow-sm"
+                                     style="width: 90px; height: 90px; object-fit: cover;" />
+                            </div>
+                        }
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">Monedas iniciales</label>
+                            <input class="form-control bg-light" value="500" disabled />
+                            <div class="form-text">Recibes 500 monedas al registrarte.</div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a tabindex="7" class="btn btn-outline-secondary" href="login">
+                                Cancelar
+                            </a>
+                            <button tabindex="6"
+                                    type="submit"
+                                    class="btn btn-primary fw-semibold px-4"
+                                    disabled="@Procesando">
+                                @if (Procesando)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                    <span>Registrando...</span>
+                                }
+                                else
+                                {
+                                    <span>Registrarse</span>
+                                }
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
             </div>
-            <div class="col">
-                <label class="form-label">Línea de crédito inicial (S/)</label>
-                <input class="form-control" value="@ViewModel.LineaCredito.ToString("N2")" disabled />
-            </div>
         </div>
-
-        <button tabindex="9" type="submit" class="btn btn-primary">Registrarse</button>
-        <a tabindex="10" class="btn btn-outline-secondary" href="login">Cancelar</a>
-    </EditForm>
+    </div>
 </div>
 
 @code {
     private RegistroClienteViewModel ViewModel { get; set; } = new();
     private string? MensajeError { get; set; }
-    private Genero[] Generos { get; } = Enum.GetValues<Genero>();
+    private bool Procesando { get; set; } = false;
 
-    private async Task Registrar() {
-        try {
-            await ClienteService.Registrar(ViewModel);
+    private async Task Registrar()
+    {
+        if (Procesando) return;
+
+        try
+        {
+            Procesando = true;
+            MensajeError = null;
+
+            await UsuarioService.Registrar(ViewModel);
             Nav.NavigateTo("/login?registrado=true");
-        } catch (ServicioException ex) {
+        }
+        catch (ServicioException ex)
+        {
             MensajeError = ex.Message;
         }
+        catch (Exception ex)
+        {
+            MensajeError = $"Error al registrar la cuenta: {ex.Message}";
+        }
+        finally
+        {
+            Procesando = false;
+        }
+    }
+}
     }
 }
