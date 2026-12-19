@@ -1,5 +1,7 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Nav
+@inject IUsuarioService UsuarioService
+@inject AuthenticationStateProvider AuthStateProvider
 
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark px-4">
     <a class="navbar-brand fw-bold me-4" href="/">Futprog</a>
@@ -29,8 +31,22 @@
         <AuthorizeView>
             <Authorized>
                 <li class="nav-item dropdown">
-                    <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown">
-                        @context.User.Identity?.Name
+                    <button class="nav-link dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown">
+                        @if (UsuarioActual != null)
+                        {
+                            @if (!string.IsNullOrWhiteSpace(UsuarioActual.AvatarUrl))
+                            {
+                                <img src="@UsuarioActual.AvatarUrl"
+                                     alt="Avatar"
+                                     class="rounded-circle border border-light"
+                                     style="width: 30px; height: 30px; object-fit: cover;" />
+                            }
+                            <span>@UsuarioActual.Nombre</span>
+                        }
+                        else
+                        {
+                            <span>@context.User.Identity?.Name</span>
+                        }
                     </button>
                     <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
                         @foreach (OpcionMenu opcion in Permisos.OpcionesDelUsuario(Permisos.MenuCuenta, context.User))
@@ -76,3 +92,22 @@
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    private UsuarioViewModel? UsuarioActual { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationState authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        ClaimsPrincipal user = authState.User;
+
+        if (user.Identity?.IsAuthenticated == true && !string.IsNullOrEmpty(user.Identity.Name))
+        {
+            // Solo buscamos el perfil de usuario si NO es admin ("chad")
+            if (!user.IsInRole("chad"))
+            {
+                UsuarioActual = await UsuarioService.FindByCuenta(user.Identity.Name);
+            }
+        }
+    }
+}
