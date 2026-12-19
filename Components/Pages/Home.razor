@@ -1,0 +1,76 @@
+@page "/"
+@inject NavigationManager Nav
+
+<PageTitle>Futprog - Inicio</PageTitle>
+
+<div class="container py-4">
+    <!-- Encabezado / Hero -->
+    <div class="p-5 mb-5 bg-dark text-white rounded-3 shadow-sm">
+        <div class="container-fluid py-2">
+            <h1 class="display-5 fw-bold">Bienvenido a Futprog</h1>
+            <p class="col-md-8 fs-5 text-light opacity-75">
+                Plataforma de gestión deportiva. Administra países, ligas y escudos de forma rápida y organizada.
+            </p>
+            <button class="btn btn-success btn-lg mt-2" @onclick='() => Nav.NavigateTo("/paises")'>
+                Explorar Países
+            </button>
+        </div>
+    </div>
+
+    <!-- Accesos directos a los módulos -->
+    <h4 class="mb-3 fw-semibold">Módulos disponibles</h4>
+
+    <div class="row row-cols-1 row-cols-md-3 g-4">
+        <div class="col">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-success mb-2">Activo</span>
+                        <h5 class="card-title fw-bold">Países</h5>
+                        <p class="card-text text-muted">
+                            Visualiza, registra, edita y elimina los países participantes junto con su código ISO, continente y bandera.
+                        </p>
+                    </div>
+                    <button class="btn btn-primary w-100 mt-3" @onclick='() => Nav.NavigateTo("/paises")'>
+                        Ir a Países
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-secondary mb-2">Módulo</span>
+                        <h5 class="card-title fw-bold">Ligas</h5>
+                        <p class="card-text text-muted">
+                            Gestiona las ligas y torneos asociados a cada país registrado en el sistema.
+                        </p>
+                    </div>
+                    <button class="btn btn-outline-dark w-100 mt-3" @onclick='() => Nav.NavigateTo("/ligas")'>
+                        Ir a Ligas
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <span class="badge bg-secondary mb-2">Módulo</span>
+                        <h5 class="card-title fw-bold">Escudos</h5>
+                        <p class="card-text text-muted">
+                            Administra los escudos e insignias oficiales de los clubes y selecciones.
+                        </p>
+                    </div>
+                    <button class="btn btn-outline-dark w-100 mt-3" @onclick='() => Nav.NavigateTo("/escudos")'>
+                        Ir a Escudos
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
